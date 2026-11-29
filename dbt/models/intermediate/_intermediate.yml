@@ -8,18 +8,18 @@ models:
         tests: [not_null, unique]
 
   - name: int_stage_durations
-    description: Average days spent in each stage, from consecutive history rows.
+    description: Average days per completed stage stint, after collapsing repeat history rows for the same stage.
     columns:
       - name: stage_name
         tests: [not_null, unique]
 
   - name: int_stage_conversions
-    description: Funnel conversion to the next stage, in seed order.
+    description: Cohort funnel conversion per stage, in seed order.
     columns:
       - name: stage_name
         tests: [not_null, unique]
       - name: conversion_pct
-        description: Percent of opportunities at this stage that reached the next stage; null at the final stage.
+        description: Of the opportunities that reached this stage and have since moved on or closed, the percent that moved further down the funnel; null at the final stage.
 
   - name: int_stage_win_rates
     description: Historical win rate per stage with the sample size behind it.
