@@ -8,21 +8,21 @@
     </marker>
     <style>
       .panel { fill: #f6f8fa; stroke: #d0d7de; stroke-width: 1; }
-      .panel-title { font-size: 13px; font-weight: 700; fill: #57606a; letter-spacing: 0.06em; }
+      .panel-title { font-size: 13.5px; font-weight: 700; fill: #57606a; letter-spacing: 0.06em; }
       .box { fill: #ffffff; stroke: #57606a; stroke-width: 1.2; }
       .ext { fill: #ddf4ff; stroke: #54aeff; stroke-width: 1.2; }
       .fail { fill: #ffebe9; stroke: #ff8182; stroke-width: 1.2; }
       .opt { fill: #ffffff; stroke: #8c959f; stroke-width: 1.2; stroke-dasharray: 5 4; }
       .wh { fill: #eef6ff; stroke: #54aeff; stroke-width: 1.2; }
-      .h { font-size: 14px; font-weight: 700; fill: #1f2328; }
-      .t { font-size: 12px; fill: #57606a; }
-      .code { font-family: SFMono-Regular, Menlo, Consolas, monospace; font-size: 11.5px; fill: #1f2328; }
+      .h { font-size: 15.5px; font-weight: 700; fill: #1f2328; }
+      .t { font-size: 13.5px; fill: #57606a; }
+      .code { font-family: SFMono-Regular, Menlo, Consolas, monospace; font-size: 12.5px; fill: #1f2328; }
       .line { stroke: #57606a; stroke-width: 1.4; fill: none; }
       .line-red { stroke: #cf222e; stroke-width: 1.4; fill: none; stroke-dasharray: 6 4; }
       .line-opt { stroke: #8c959f; stroke-width: 1.4; fill: none; stroke-dasharray: 5 4; }
       .step { fill: #0969da; }
       .step-t { font-size: 11px; font-weight: 700; fill: #ffffff; }
-      .lbl { font-size: 11px; fill: #57606a; font-style: italic; }
+      .lbl { font-size: 12.5px; fill: #57606a; font-style: italic; }
     </style>
   </defs>
 
