@@ -31,6 +31,7 @@ models:
     description: >
       Single-row pipeline health headline metrics.
       close_rate is won / (won + lost); open opportunities are excluded.
+      avg_deal_size is the average won deal.
 
   - name: fct_pipeline_stage_metrics
     description: Open pipeline breakdown by stage.
@@ -65,7 +66,9 @@ models:
     description: Closed-won revenue by month for the trailing six months.
 
   - name: fct_rep_performance
-    description: Closed-opportunity metrics per rep (minimum three opps).
+    description: >
+      Closed-opportunity metrics per rep (minimum three closed opps), keyed on
+      owner_id. total_revenue and avg_deal_size count won deals only.
     columns:
       - name: owner_name
         tests: [not_null]
