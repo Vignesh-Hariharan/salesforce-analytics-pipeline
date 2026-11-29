@@ -41,30 +41,9 @@ fine without it (see [Optional LLM commentary](#optional-llm-commentary)).
 
 ## Architecture
 
-```
-Asana task (tag)
-   │
-   ▼
-asana-poller (Kestra, every 6h)  ──►  list matching tasks
-   │
-   ▼  per task, as a Subflow call
-analytics-workflow (Kestra)      ──►  python/main.py <workflow_type>
-   │                                       │
-   │                                       ├─ Salesforce: Opportunity, Task, OpportunityHistory
-   │                                       ├─ Snowflake: MERGE into raw_* landing tables
-   │                                       ├─ dbt: staging → marts (metrics, funnel, forecast)
-   │                                       ├─ matplotlib: 4 charts (reads marts)
-   │                                       ├─ (optional) LLM commentary per chart
-   │                                       ├─ Slack: structured notification
-   │                                       └─ Asana: chart attachments + comment + complete
-   │
-   ▼  on failure
-analytics-failure-handler (Kestra)  ──►  Slack alert + Asana failure comment
-```
-
-The three per-workflow YAML flows that used to duplicate this boilerplate have
-been collapsed into a single parameterized subflow (`analytics-workflow`).
-Both the scheduled poller and the manual trigger call the same subflow.
+<p align="center">
+  <img src="docs/images/architecture.svg" alt="Architecture: Asana request, Kestra poller and parameterized subflow, Python extract and MERGE load from the Salesforce API, dbt staging, intermediate and marts in Snowflake, charts delivered to Slack and Asana, with a failure handler and CI" width="100%"/>
+</p>
 
 ## Workflows
 
@@ -77,10 +56,14 @@ Both the scheduled poller and the manual trigger call the same subflow.
 ### How conversion is computed
 
 Stage-to-stage conversion uses `OpportunityHistory` rows from Salesforce
-(loaded to `raw_stage_history`, modeled through dbt into `fct_stage_conversion`),
-so each conversion percentage is a real ratio of unique opportunities that
-*reached* one stage to those that also *reached* the next. No interpolated or
-hard-coded values.
+(loaded to `raw_stage_history`, modeled through dbt into `fct_stage_conversion`)
+and is computed as a cohort: of the opportunities that reached a stage, the share
+that later moved further down the funnel. Skipping a stage counts as moving on,
+and opportunities still open in that stage are left out until they move or close.
+
+Salesforce also writes an `OpportunityHistory` row when the amount, probability or
+close date changes, so time in stage collapses repeat rows for the same stage and
+counts only finished stints.
 
 ### How the forecast weights are computed
 
@@ -104,6 +87,33 @@ pipeline that touches a model, and it is deliberately non-critical:
 Either way the metrics, charts, Slack message, and Asana delivery are unaffected
 — the commentary is narrative on top of numbers that are already final.
 
+## Design decisions
+
+- **Request-driven, not scheduled reporting.** Reports run when someone asks for
+  one, from the tool they already work in. Polling Asana every 6 hours avoids
+  exposing a public webhook endpoint; the cost is up to 6 hours of latency, and
+  the manual trigger covers urgent requests.
+- **Python extracts and loads; dbt transforms.** The loader does no derivation.
+  Every metric lives in versioned SQL with schema tests, so a definition change is
+  a reviewed diff rather than an edit buried in Python.
+- **MERGE on natural keys.** Loads are idempotent: rerunning a workflow, or
+  retrying a failed one, updates rows instead of duplicating them.
+- **One parameterized subflow.** The poller and the manual trigger call the same
+  `analytics-workflow`, and failures go to one handler through Kestra's `errors`
+  branch, so all three workflows share a single code path.
+- **Business rules as seeds.** Stage order and default win probabilities are
+  seed files, reviewable in one place instead of hard-coded in SQL or Python.
+- **Historical weights with a minimum sample.** A stage uses its own won / closed
+  rate once it has 10 closed opportunities (`min_stage_sample`); below that it
+  falls back to the seeded default, and every output row says which one was used.
+- **LLM commentary is non-critical.** It runs after the metrics and charts are
+  final. A missing key or an API error is logged and the run continues.
+
+What I'd change for production volume: incremental extraction on `SystemModstamp`
+with a periodic full reconciliation, Asana webhooks instead of polling, a prebuilt
+runtime image instead of installing dependencies at task start, and running the
+dbt tests inside the pipeline so a failed test blocks delivery.
+
 ## Tech stack
 
 - **Kestra** — orchestration (subflow + ForEach + failure handler)
@@ -120,7 +130,7 @@ Either way the metrics, charts, Slack message, and Asana delivery are unaffected
 ### 1. Prerequisites
 
 - Docker Desktop
-- Salesforce org with `OpportunityHistory` enabled (default for standard editions)
+- Salesforce org with `OpportunityHistory` enabled (default for standard editions; a free Developer Edition org works)
 - Snowflake account
 - Slack incoming-webhook URL
 - Optional: Asana account + PAT + project GID
