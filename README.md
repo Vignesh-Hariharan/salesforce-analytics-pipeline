@@ -49,13 +49,13 @@ fine without it (see [Optional LLM commentary](#optional-llm-commentary)).
 
 | Asana tag                | Charts produced                                                                                                  | Use case                       |
 |--------------------------|-------------------------------------------------------------------------------------------------------------------|--------------------------------|
-| `sales-pipeline-health`  | Stage distribution · stage-to-stage conversion (from `OpportunityHistory`) · time per stage · 12-week new-opp trend | Identifying bottlenecks        |
+| `sales-pipeline-health`  | Stage distribution · forward progression by stage (from `OpportunityHistory`) · time per stage · 12-week new-opp trend | Identifying bottlenecks        |
 | `rep-performance`        | Close rate by rep · avg deal size by rep · activities vs. outcome · activity distribution                          | Coaching, performance reviews  |
 | `revenue-forecast`       | Pipeline waterfall · stage win-probability (historical with default fallback) · revenue trend · pipeline age      | Forecast review, board prep    |
 
-### How conversion is computed
+### How funnel progression is computed
 
-Stage-to-stage conversion uses `OpportunityHistory` rows from Salesforce
+Funnel progression uses `OpportunityHistory` rows from Salesforce
 (loaded to `raw_stage_history`, modeled through dbt into `fct_stage_conversion`)
 and is computed as a cohort: of the opportunities that reached a stage, the share
 that later moved further down the funnel. Skipping a stage counts as moving on,
@@ -238,7 +238,7 @@ python main.py sales-pipeline-health --skip-ai # metrics + charts only, no LLM s
 | `fct_opportunities`           | Opportunity grain with `days_open`, `days_to_close`, `total_activities`. |
 | `fct_pipeline_summary`        | Single-row pipeline health headline metrics.                           |
 | `fct_pipeline_stage_metrics`  | Open pipeline by stage.                                                |
-| `fct_stage_conversion`        | Funnel conversion percentages from stage history.                      |
+| `fct_stage_conversion`        | Cohort funnel progression by stage, from stage history.                |
 | `fct_stage_duration`          | Average days per stage.                                                |
 | `fct_stage_win_probability`   | Governed win probability with historical/default flag.                 |
 | `fct_revenue_forecast`        | Weighted forecast by open stage.                                       |
