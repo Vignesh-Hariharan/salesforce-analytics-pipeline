@@ -1,7 +1,8 @@
 {{ config(materialized='table') }}
 
 -- One row per opportunity owner. Owner names can change on reassignment; the
--- most recently loaded name wins, keyed on the stable owner_id.
+-- alphabetically last name is kept so the result is deterministic, keyed on
+-- the stable owner_id.
 with owners as (
     select
         owner_id,

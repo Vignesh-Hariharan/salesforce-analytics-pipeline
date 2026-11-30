@@ -19,7 +19,7 @@ logger = setup_logger(__name__)
 WORKFLOW_TYPE = 'rep-performance'
 
 
-def run_workflow(run_id: str) -> Dict:
+def run_workflow(run_id: str, asana_task_gid: str = '') -> Dict:
     logger.info(f"Starting rep performance workflow: {run_id}")
     start_time = datetime.now()
 
@@ -39,7 +39,7 @@ def run_workflow(run_id: str) -> Dict:
         snow_client.log_pipeline_run(
             run_id=run_id,
             workflow_type=WORKFLOW_TYPE,
-            asana_task_id='',
+            asana_task_id=asana_task_gid,
             start_time=start_time,
             end_time=datetime.now(),
             status='success',
@@ -63,7 +63,7 @@ def run_workflow(run_id: str) -> Dict:
         snow_client.log_pipeline_run(
             run_id=run_id,
             workflow_type=WORKFLOW_TYPE,
-            asana_task_id='',
+            asana_task_id=asana_task_gid,
             start_time=start_time,
             end_time=datetime.now(),
             status='failed',
@@ -173,7 +173,7 @@ def generate_charts(snow_client: SnowflakeClient) -> List[Path]:
         plt.bar(df_deals['OWNER_NAME'], df_deals['AVG_DEAL_SIZE'], color='coral', width=0.6)
         plt.ylabel('Average Deal Size ($)')
         plt.xlabel('Sales Rep')
-        plt.title('Average Deal Size by Rep')
+        plt.title('Average Won Deal Size by Rep')
         plt.xticks(rotation=45, ha='right')
         plt.tight_layout()
         path = out / f'rep_performance_deal_size_{ts}.png'
@@ -185,7 +185,6 @@ def generate_charts(snow_client: SnowflakeClient) -> List[Path]:
         SELECT total_activities, CASE WHEN is_won THEN 1 ELSE 0 END AS won
         FROM fct_opportunities
         WHERE is_closed AND total_activities > 0
-        LIMIT 200
     """)
 
     if activity_data:

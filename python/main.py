@@ -31,7 +31,7 @@ def run_workflow(workflow_type: str,
     logger.info(f"Orchestrator starting: {workflow_type} ({run_id})")
 
     try:
-        result = _dispatch(workflow_type, run_id)
+        result = _dispatch(workflow_type, run_id, asana_task_gid or '')
 
         SlackClient().send_notification(
             workflow_type=workflow_type,
@@ -56,7 +56,7 @@ def run_workflow(workflow_type: str,
         raise PipelineException(f"Workflow failed: {e}") from e
 
 
-def _dispatch(workflow_type: str, run_id: str):
+def _dispatch(workflow_type: str, run_id: str, asana_task_gid: str = ''):
     if workflow_type == 'sales-pipeline-health':
         from workflows.pipeline_health import run_workflow as run
     elif workflow_type == 'rep-performance':
@@ -65,7 +65,7 @@ def _dispatch(workflow_type: str, run_id: str):
         from workflows.revenue_forecast import run_workflow as run
     else:
         raise ValueError(f"Unknown workflow type: {workflow_type!r}")
-    return run(run_id)
+    return run(run_id, asana_task_gid)
 
 
 def _update_asana_task(task_gid: str, workflow_type: str, run_id: str, result: dict) -> None:

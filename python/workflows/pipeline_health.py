@@ -21,7 +21,7 @@ logger = setup_logger(__name__)
 WORKFLOW_TYPE = 'sales-pipeline-health'
 
 
-def run_workflow(run_id: str) -> Dict:
+def run_workflow(run_id: str, asana_task_gid: str = '') -> Dict:
     logger.info(f"Starting pipeline health workflow: {run_id}")
     start_time = datetime.now()
 
@@ -41,7 +41,7 @@ def run_workflow(run_id: str) -> Dict:
         snow_client.log_pipeline_run(
             run_id=run_id,
             workflow_type=WORKFLOW_TYPE,
-            asana_task_id='',
+            asana_task_id=asana_task_gid,
             start_time=start_time,
             end_time=datetime.now(),
             status='success',
@@ -65,7 +65,7 @@ def run_workflow(run_id: str) -> Dict:
         snow_client.log_pipeline_run(
             run_id=run_id,
             workflow_type=WORKFLOW_TYPE,
-            asana_task_id='',
+            asana_task_id=asana_task_gid,
             start_time=start_time,
             end_time=datetime.now(),
             status='failed',
@@ -206,7 +206,7 @@ def _chart_weekly_trend(snow_client: SnowflakeClient, out: Path) -> List[Path]:
     plt.plot(df['LABEL'], df['OPPORTUNITIES'], marker='o', linewidth=2, color='seagreen')
     plt.ylabel('New opportunities created')
     plt.xlabel('Week')
-    plt.title('Weekly pipeline trend (last 12 weeks)')
+    plt.title('Weekly new opportunities (last 12 weeks)')
     plt.xticks(rotation=45, ha='right')
     plt.grid(True, alpha=0.3)
     plt.tight_layout()
