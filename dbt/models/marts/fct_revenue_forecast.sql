@@ -25,10 +25,10 @@ select
     s.stage_position,
     p.open_count,
     p.stage_value,
-    coalesce(w.weight, 0.25)               as weight,
+    w.weight                               as weight,
     w.weight_source,
     coalesce(w.sample_size, 0)             as sample_size,
-    p.stage_value * coalesce(w.weight, 0.25) as weighted_value
+    p.stage_value * w.weight               as weighted_value
 from open_pipeline p
 left join weights w on w.stage_name = p.stage_name
 left join stages s on s.stage_name = p.stage_name
