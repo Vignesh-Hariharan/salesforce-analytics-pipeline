@@ -40,7 +40,7 @@ class SalesforceClient:
             logger.error(f"Salesforce connection failed: {e}")
             raise SalesforceExtractError(f"Salesforce connection failed: {e}")
 
-    def get_opportunities(self, days: int = 90) -> List[Dict]:
+    def get_opportunities(self, days: int = 180) -> List[Dict]:
         try:
             start = time.time()
             query = f"""
@@ -48,10 +48,10 @@ class SalesforceClient:
                        CreatedDate, CloseDate, IsClosed, IsWon,
                        OwnerId, Owner.Name
                 FROM Opportunity
-                WHERE CreatedDate = LAST_N_DAYS:{days}
+                WHERE IsClosed = false OR CloseDate = LAST_N_DAYS:{days}
                 ORDER BY CreatedDate DESC
             """
-            logger.info(f"Querying opportunities (last {days} days)")
+            logger.info(f"Querying open opportunities and those closed in the last {days} days")
             result = self.sf.query_all(query)
 
             opportunities = []

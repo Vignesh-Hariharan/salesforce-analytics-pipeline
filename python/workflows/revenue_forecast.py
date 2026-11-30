@@ -29,7 +29,7 @@ def run_workflow(run_id: str) -> Dict:
     snow_client = SnowflakeClient()
 
     try:
-        opportunities = extract_and_load(sf_client, snow_client, days=90)
+        opportunities = extract_and_load(sf_client, snow_client, days=180)
         run_dbt_transform()
 
         metrics = calculate_metrics(snow_client)
