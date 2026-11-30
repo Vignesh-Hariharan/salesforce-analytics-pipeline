@@ -1,5 +1,5 @@
 import requests
-from typing import List, Dict, Optional
+from typing import Dict, Optional
 from pathlib import Path
 import time
 from utils.logger import setup_logger
@@ -21,45 +21,6 @@ class AsanaClient:
             "Accept": "application/json"
         }
         logger.info("Initialized Asana client")
-    
-    @retry_on_failure(max_attempts=3, delay=2.0, exceptions=(AsanaAPIError,))
-    def get_incomplete_tasks(self, tag_names: List[str]) -> List[Dict]:
-        try:
-            start_time = time.time()
-            
-            url = f"{self.base_url}/projects/{self.project_gid}/tasks"
-            params = {
-                "opt_fields": "name,tags.name,completed,gid,permalink_url"
-            }
-            
-            response = requests.get(url, headers=self.headers, params=params, timeout=10)
-            response.raise_for_status()
-            
-            all_tasks = response.json()['data']
-            
-            filtered_tasks = []
-            for task in all_tasks:
-                if task['completed']:
-                    continue
-                
-                task_tags = [tag['name'] for tag in task.get('tags', [])]
-                for target_tag in tag_names:
-                    if target_tag in task_tags:
-                        filtered_tasks.append({
-                            'gid': task['gid'],
-                            'name': task['name'],
-                            'tag': target_tag,
-                            'url': task.get('permalink_url', '')
-                        })
-                        break
-            
-            duration = (time.time() - start_time) * 1000
-            logger.info(f"Found {len(filtered_tasks)} incomplete tasks with target tags in {duration:.2f}ms")
-            return filtered_tasks
-            
-        except Exception as e:
-            logger.error(f"Failed to get Asana tasks: {str(e)}")
-            raise AsanaAPIError(f"Task retrieval failed: {str(e)}")
     
     @retry_on_failure(max_attempts=2, delay=2.0, exceptions=(AsanaAPIError,))
     def upload_attachment(self, task_gid: str, file_path: Path) -> bool:
@@ -141,21 +102,3 @@ class AsanaClient:
             logger.warning(f"Failed to get task info: {str(e)}")
             return None
     
-    def get_section_gid(self, section_name: str) -> Optional[str]:
-        try:
-            url = f"{self.base_url}/projects/{self.project_gid}/sections"
-            response = requests.get(url, headers=self.headers, timeout=10)
-            response.raise_for_status()
-            
-            sections = response.json()['data']
-            for section in sections:
-                if section['name'].lower() == section_name.lower():
-                    return section['gid']
-            
-            logger.warning(f"Section '{section_name}' not found")
-            return None
-            
-        except Exception as e:
-            logger.error(f"Failed to get section: {str(e)}")
-            return None
-
