@@ -1,7 +1,10 @@
 stage_name,default_weight
 Prospecting,0.10
-Qualification,0.25
-Needs Analysis,0.40
-Proposal,0.60
-Negotiation,0.80
+Qualification,0.10
+Needs Analysis,0.20
+Value Proposition,0.50
+Id. Decision Makers,0.60
+Perception Analysis,0.70
+Proposal/Price Quote,0.75
+Negotiation/Review,0.90
 Closed Won,1.00

@@ -284,7 +284,7 @@ and revenue-forecast metric assembly from dbt marts. CI runs `ruff`, `pytest`,
 
 ## Operational notes
 
-- Runs use the most recent 90 days of opportunity data.
+- Each run pulls every open opportunity plus those closed in the last 180 days, so open deals and recent outcomes stay current.
 - Snowflake warehouse: `X-Small`, auto-suspend 60s.
 - Salesforce SOQL `IN (...)` is batched at 200 IDs per request to stay well
   under the 100 KB query limit.

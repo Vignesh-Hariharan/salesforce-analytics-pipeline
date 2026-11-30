@@ -22,7 +22,7 @@ forecast as (
 
 fallbacks as (
     select count(*) as weights_fallback_count
-    from {{ ref('fct_stage_win_probability') }}
+    from {{ ref('fct_revenue_forecast') }}
     where weight_source = 'default'
 )
 
