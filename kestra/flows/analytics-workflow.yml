@@ -66,4 +66,4 @@ errors:
       workflow_type: "{{ inputs.workflow_type }}"
       asana_task_gid: "{{ inputs.asana_task_gid }}"
       execution_id: "{{ execution.id }}"
-      error_message: "{{ errorMessage() }}"
+      error_message: "{{ (errorLogs() | length) > 0 ? errorLogs()[0]['message'] : 'No error log captured; see the Kestra execution.' }}"
