@@ -179,7 +179,7 @@ the `raw_*` landing tables the loader writes to today.
 
 ```bash
 cd docker
-docker compose up -d
+docker compose --env-file ../.env.docker up -d
 open http://localhost:8080
 ```
 
@@ -288,7 +288,7 @@ and revenue-forecast metric assembly from dbt marts. CI runs `ruff`, `pytest`,
 - Snowflake warehouse: `X-Small`, auto-suspend 60s.
 - Salesforce SOQL `IN (...)` is batched at 200 IDs per request to stay well
   under the 100 KB query limit.
-- Snowflake MERGE statements use `executemany` in 500-row batches.
+- Loads MERGE one row at a time through `executemany`, sent in chunks of 500 rows, with a single commit per table load.
 - A failed Kestra execution invokes the `analytics-failure-handler` subflow,
   which posts the workflow type, execution ID, and error to Slack, and (when
   triggered by a tagged task) leaves a failure comment on the Asana task.

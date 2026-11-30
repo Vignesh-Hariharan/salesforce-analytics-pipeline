@@ -1,7 +1,7 @@
 import matplotlib
 matplotlib.use('Agg')
 
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Dict, List
 
@@ -21,7 +21,7 @@ logger = setup_logger(__name__)
 WORKFLOW_TYPE = 'revenue-forecast'
 
 
-def run_workflow(run_id: str) -> Dict:
+def run_workflow(run_id: str, asana_task_gid: str = '') -> Dict:
     logger.info(f"Starting revenue forecast workflow: {run_id}")
     start_time = datetime.now()
 
@@ -41,7 +41,7 @@ def run_workflow(run_id: str) -> Dict:
         snow_client.log_pipeline_run(
             run_id=run_id,
             workflow_type=WORKFLOW_TYPE,
-            asana_task_id='',
+            asana_task_id=asana_task_gid,
             start_time=start_time,
             end_time=datetime.now(),
             status='success',
@@ -65,7 +65,7 @@ def run_workflow(run_id: str) -> Dict:
         snow_client.log_pipeline_run(
             run_id=run_id,
             workflow_type=WORKFLOW_TYPE,
-            asana_task_id='',
+            asana_task_id=asana_task_gid,
             start_time=start_time,
             end_time=datetime.now(),
             status='failed',
@@ -142,7 +142,7 @@ def _chart_waterfall(metrics: Dict, out: Path) -> List[Path]:
     bars = [
         ('Total pipeline', metrics['total_pipeline']),
         ('At risk (>90d)', -metrics['at_risk_value']),
-        ('Weighted forecast', metrics['weighted_forecast']),
+        ('Probability-weighted', metrics['weighted_forecast']),
     ]
     plt.figure(figsize=(10, 6))
     plt.bar(range(len(bars)), [v for _, v in bars],
@@ -152,7 +152,7 @@ def _chart_waterfall(metrics: Dict, out: Path) -> List[Path]:
                  ha='center', va='bottom' if v >= 0 else 'top', fontsize=9)
     plt.xticks(range(len(bars)), [n for n, _ in bars])
     plt.ylabel('Value ($)')
-    plt.title('Pipeline waterfall')
+    plt.title('Open pipeline: total, at risk and probability-weighted')
     plt.tight_layout()
     path = chart_path('revenue_forecast_waterfall', out)
     plt.savefig(path, dpi=100, bbox_inches='tight')
@@ -200,13 +200,12 @@ def _chart_revenue_trend(metrics: Dict, out: Path) -> List[Path]:
     plt.plot(df['LABEL'], df['REVENUE'], marker='o', linewidth=2,
              color='steelblue', label='Closed-won (actual)')
 
-    forecast_label = (datetime.now() + timedelta(days=30)).strftime('%b %Y')
-    plt.scatter([forecast_label], [metrics['weighted_forecast']],
-                color='coral', s=100, label='Weighted forecast', zorder=5)
+    plt.scatter(['Open pipeline'], [metrics['weighted_forecast']],
+                color='coral', s=100, label='Weighted open pipeline (no close-date horizon)', zorder=5)
 
     plt.ylabel('Revenue ($)')
     plt.xlabel('Month')
-    plt.title('Closed revenue with weighted forecast')
+    plt.title('Closed-won revenue by month, with weighted open pipeline')
     plt.legend()
     plt.xticks(rotation=45)
     plt.grid(True, alpha=0.3)

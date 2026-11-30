@@ -77,7 +77,7 @@ class SlackClient:
             blocks.append({
                 'type': 'context',
                 'elements': [{'type': 'mrkdwn',
-                              'text': 'Charts attached to the originating Asana task.'}],
+                              'text': 'No Asana task is attached to this run.'}],
             })
 
         return blocks

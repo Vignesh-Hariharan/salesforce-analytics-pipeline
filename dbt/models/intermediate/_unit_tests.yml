@@ -1,0 +1,51 @@
+unit_tests:
+  - name: funnel_progression_is_a_cohort
+    description: >
+      Of the opportunities that reached a stage and have since moved on or
+      closed, the share that later moved further down the funnel. An
+      opportunity that enters Qualification without Prospecting must not
+      inflate Prospecting's rate, and one still open in a stage is left out.
+    model: int_stage_conversions
+    given:
+      - input: ref('stg_stage_history')
+        rows:
+          - {history_id: h1, opportunity_id: A, stage_name: Prospecting, entered_at: "2024-01-01 09:00:00"}
+          - {history_id: h2, opportunity_id: A, stage_name: Qualification, entered_at: "2024-01-05 09:00:00"}
+          - {history_id: h3, opportunity_id: A, stage_name: Closed Won, entered_at: "2024-01-10 09:00:00"}
+          - {history_id: h4, opportunity_id: B, stage_name: Prospecting, entered_at: "2024-01-02 09:00:00"}
+          - {history_id: h5, opportunity_id: B, stage_name: Closed Lost, entered_at: "2024-01-08 09:00:00"}
+          - {history_id: h6, opportunity_id: C, stage_name: Qualification, entered_at: "2024-01-03 09:00:00"}
+      - input: ref('dim_stage')
+        rows:
+          - {stage_name: Prospecting, stage_position: 1}
+          - {stage_name: Qualification, stage_position: 2}
+          - {stage_name: Closed Won, stage_position: 9}
+          - {stage_name: Closed Lost, stage_position: 99}
+      - input: ref('stg_opportunities')
+        rows:
+          - {opportunity_id: A, is_closed: true}
+          - {opportunity_id: B, is_closed: true}
+          - {opportunity_id: C, is_closed: false}
+    expect:
+      rows:
+        - {stage_name: Prospecting, reached_count: 2, next_reached_count: 1, conversion_pct: 50.0}
+        - {stage_name: Qualification, reached_count: 1, next_reached_count: 1, conversion_pct: 100.0}
+        - {stage_name: Closed Won, reached_count: 1, next_reached_count: 0, conversion_pct: null}
+
+  - name: stage_durations_ignore_field_edits
+    description: >
+      Salesforce writes an OpportunityHistory row when the amount or close
+      date changes. Repeat rows for the same stage are one stint, and the
+      final closed stage doesn't count time up to today.
+    model: int_stage_durations
+    given:
+      - input: ref('stg_stage_history')
+        rows:
+          - {history_id: h1, opportunity_id: A, stage_name: Proposal/Price Quote, entered_at: "2024-01-01 09:00:00"}
+          - {history_id: h2, opportunity_id: A, stage_name: Proposal/Price Quote, entered_at: "2024-01-05 09:00:00"}
+          - {history_id: h3, opportunity_id: A, stage_name: Negotiation/Review, entered_at: "2024-01-11 09:00:00"}
+          - {history_id: h4, opportunity_id: A, stage_name: Closed Won, entered_at: "2024-01-16 09:00:00"}
+    expect:
+      rows:
+        - {stage_name: Proposal/Price Quote, avg_days_in_stage: 10}
+        - {stage_name: Negotiation/Review, avg_days_in_stage: 5}

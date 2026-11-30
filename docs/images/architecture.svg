@@ -83,15 +83,15 @@
   <rect x="548" y="300" width="226" height="78" rx="8" class="box"/>
   <text x="562" y="326" class="h">extract_and_load()</text>
   <text x="562" y="346" class="t">simple-salesforce · EL only</text>
-  <text x="562" y="363" class="t">MERGE upsert · 500-row batches</text>
+  <text x="562" y="363" class="t">MERGE upsert · single commit</text>
 
   <!-- SNOWFLAKE + DBT -->
   <rect x="838" y="140" width="264" height="516" rx="10" class="wh"/>
-  <rect x="856" y="160" width="228" height="78" rx="8" class="box"/>
+  <rect x="856" y="160" width="228" height="90" rx="8" class="box"/>
   <text x="870" y="186" class="h">raw · landing</text>
-  <text x="870" y="206" class="code">raw_opportunities</text>
-  <text x="870" y="222" class="code">raw_activities · raw_stage_history</text>
-  <text x="982" y="258" class="lbl">dbt build</text>
+  <text x="870" y="205" class="code">raw_opportunities</text>
+  <text x="870" y="221" class="code">raw_activities</text><text x="870" y="237" class="code">raw_stage_history</text>
+  <text x="982" y="264" class="lbl">dbt build</text>
   <rect x="856" y="272" width="228" height="62" rx="8" class="box"/>
   <text x="870" y="296" class="h">staging · views</text>
   <text x="870" y="316" class="code">stg_* · typing, renaming</text>
@@ -135,7 +135,7 @@
   <path d="M484,339 L544,339" class="line" marker-end="url(#arrow)"/>
   <path d="M661,248 L661,296" class="line" marker-end="url(#arrow)"/>
   <path d="M774,339 L812,339 L812,199 L852,199" class="line" marker-end="url(#arrow)"/>
-  <path d="M970,238 L970,268" class="line" marker-end="url(#arrow)"/>
+  <path d="M970,250 L970,268" class="line" marker-end="url(#arrow)"/>
   <path d="M970,334 L970,360" class="line" marker-end="url(#arrow)"/>
   <path d="M970,442 L970,468" class="line" marker-end="url(#arrow)"/>
   <path d="M1084,511 L1126,511 L1126,339 L1162,339" class="line" marker-end="url(#arrow)"/>
@@ -151,7 +151,7 @@
     <circle cx="514" cy="339" r="10" class="step"/><text x="514" y="343" text-anchor="middle" class="step-t">2</text>
     <circle cx="661" cy="274" r="10" class="step"/><text x="661" y="278" text-anchor="middle" class="step-t">3</text>
     <circle cx="812" cy="270" r="10" class="step"/><text x="812" y="274" text-anchor="middle" class="step-t">4</text>
-    <circle cx="1060" cy="254" r="10" class="step"/><text x="1060" y="258" text-anchor="middle" class="step-t">5</text>
+    <circle cx="1060" cy="260" r="10" class="step"/><text x="1060" y="264" text-anchor="middle" class="step-t">5</text>
     <circle cx="1126" cy="425" r="10" class="step"/><text x="1126" y="429" text-anchor="middle" class="step-t">6</text>
     <circle cx="1259" cy="404" r="10" class="step"/><text x="1259" y="408" text-anchor="middle" class="step-t">7</text>
   </g>
