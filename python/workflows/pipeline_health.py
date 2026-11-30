@@ -84,7 +84,7 @@ def calculate_metrics(snow_client: SnowflakeClient) -> Dict:
         SELECT
             stage_name,
             open_count       AS count,
-            avg_days_open    AS avg_days_in_stage,
+            avg_days_open,
             stage_value
         FROM fct_pipeline_stage_metrics
         ORDER BY stage_position
@@ -148,16 +148,16 @@ def _chart_stage_conversion(snow_client: SnowflakeClient, out: Path) -> List[Pat
         return []
 
     df = pd.DataFrame(rows)
-    labels = [f"{a} → {b}" for a, b in zip(df['STAGE_NAME'], df['NEXT_STAGE_NAME'])]
+    labels = list(df['STAGE_NAME'])
 
     plt.figure(figsize=(9, 5))
     bars = plt.bar(labels, df['CONVERSION_PCT'], color='coral', width=0.6)
     for bar, value in zip(bars, df['CONVERSION_PCT']):
         plt.text(bar.get_x() + bar.get_width() / 2, bar.get_height(),
                  f"{value:.0f}%", ha='center', va='bottom', fontsize=9)
-    plt.ylabel('Conversion to next stage (%)')
-    plt.xlabel('Stage transition')
-    plt.title('Stage-to-stage conversion (from OpportunityHistory)')
+    plt.ylabel('Moved further down the funnel (%)')
+    plt.xlabel('Stage reached')
+    plt.title('Forward progression by stage (from OpportunityHistory)')
     plt.ylim(0, max(110, df['CONVERSION_PCT'].max() + 10))
     plt.xticks(rotation=30, ha='right')
     plt.tight_layout()
@@ -231,7 +231,7 @@ def build_data_summary(metrics: Dict) -> str:
     for s in metrics['stage_breakdown']:
         lines.append(
             f"{s['STAGE_NAME']}: {s['COUNT']} opportunities, "
-            f"avg {(s['AVG_DAYS_IN_STAGE'] or 0):.0f} days, "
+            f"avg age {(s['AVG_DAYS_OPEN'] or 0):.0f} days, "
             f"${(s['STAGE_VALUE'] or 0):,.0f} value"
         )
     return "\n".join(lines)
