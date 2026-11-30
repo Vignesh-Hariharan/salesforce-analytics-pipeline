@@ -27,7 +27,7 @@ def run_workflow(run_id: str) -> Dict:
     snow_client = SnowflakeClient()
 
     try:
-        opportunities = extract_and_load(sf_client, snow_client, days=90)
+        opportunities = extract_and_load(sf_client, snow_client, days=180)
         run_dbt_transform()
 
         metrics = calculate_metrics(snow_client)
@@ -259,7 +259,7 @@ TOP PERFORMERS:
     for i, rep in enumerate(metrics['rep_breakdown'][:5]):
         summary += (
             f"\n{i + 1}. {rep['OWNER_NAME']}: {rep['close_rate']:.1f}% close rate, "
-            f"${rep['AVG_DEAL_SIZE']:,.0f} avg deal, "
+            f"${(rep['AVG_DEAL_SIZE'] or 0):,.0f} avg won deal, "
             f"{rep['AVG_ACTIVITIES']:.1f} avg activities"
         )
 

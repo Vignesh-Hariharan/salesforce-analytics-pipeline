@@ -10,7 +10,7 @@ DBT_DIR = settings.REPO_ROOT / 'dbt'
 
 
 def run_dbt_build() -> None:
-    """Run dbt deps + build (models and seeds, excluding warehouse tests).
+    """Run dbt deps + build (seeds, models and tests). A failed test stops the run.
 
     Requires Snowflake credentials in the environment. Called after the Python
     loader lands raw_* tables and before workflows read the marts.
@@ -26,7 +26,6 @@ def run_dbt_build() -> None:
         ("dbt build", [
             "dbt", "build",
             "--profiles-dir", profiles_dir,
-            "--exclude", "resource_type:test",
         ]),
     ):
         logger.info(f"Running {label}")

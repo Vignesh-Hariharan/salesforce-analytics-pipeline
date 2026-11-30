@@ -16,7 +16,7 @@ logger = setup_logger(__name__)
 
 
 def extract_and_load(sf_client: SalesforceClient, snow_client: SnowflakeClient,
-                     days: int = 90) -> List[Dict]:
+                     days: int = 180) -> List[Dict]:
     """Extract from Salesforce and MERGE into raw_* landing tables.
 
     Returns the validated opportunity list (records_processed count). All
@@ -24,7 +24,7 @@ def extract_and_load(sf_client: SalesforceClient, snow_client: SnowflakeClient,
     """
     opportunities = sf_client.get_opportunities(days=days)
     if not opportunities:
-        raise ValueError(f"No opportunities found in Salesforce for the last {days} days")
+        raise ValueError(f"No open opportunities, and none closed in the last {days} days")
 
     valid = [o for o in opportunities if o.get('opportunity_id') and o.get('opportunity_name')]
     dropped = len(opportunities) - len(valid)

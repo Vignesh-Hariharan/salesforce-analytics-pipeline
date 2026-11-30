@@ -8,8 +8,13 @@ models:
         description: Salesforce 18-character Opportunity Id.
         tests: [not_null, unique]
       - name: stage_name
-        description: Current Salesforce StageName.
-        tests: [not_null]
+        description: Current Salesforce StageName. Must exist in the stage_order seed.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stage_order')
+                field: stage_name
       - name: is_closed
         tests: [not_null]
       - name: is_won
@@ -41,6 +46,14 @@ models:
               arguments:
                 to: ref('stg_opportunities')
                 field: opportunity_id
+      - name: stage_name
+        description: StageName on the history row. Must exist in the stage_order seed.
+        tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stage_order')
+                field: stage_name
       - name: entered_at
         description: Timestamp the opportunity entered the stage.
         tests: [not_null]
