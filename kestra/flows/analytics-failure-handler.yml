@@ -27,6 +27,11 @@ tasks:
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner:
       type: io.kestra.plugin.core.runner.Process
+    env:
+      WORKFLOW_TYPE: "{{ inputs.workflow_type }}"
+      EXECUTION_ID: "{{ inputs.execution_id }}"
+      ASANA_TASK_GID: "{{ inputs.asana_task_gid }}"
+      ERROR_MESSAGE: "{{ inputs.error_message }}"
     commands:
       - |
         set -euo pipefail
@@ -40,10 +45,10 @@ tasks:
         import urllib.request
 
         webhook = os.environ['SLACK_WEBHOOK_URL']
-        workflow = "{{ inputs.workflow_type }}"
-        execution = "{{ inputs.execution_id }}"
-        asana_gid = "{{ inputs.asana_task_gid }}"
-        error = """{{ inputs.error_message }}"""
+        workflow = os.environ.get("WORKFLOW_TYPE", "")
+        execution = os.environ.get("EXECUTION_ID", "")
+        asana_gid = os.environ.get("ASANA_TASK_GID", "")
+        error = os.environ.get("ERROR_MESSAGE", "(no error message captured)")
 
         text_lines = [
             f":rotating_light: *Analytics workflow failed*: `{workflow}`",

@@ -51,8 +51,6 @@ def run_workflow(workflow_type: str,
 
     except Exception as e:
         logger.error(f"Workflow {workflow_type} failed: {e}")
-        if asana_task_gid and settings.is_asana_configured():
-            _post_asana_failure(asana_task_gid, workflow_type, run_id, str(e))
         raise PipelineException(f"Workflow failed: {e}") from e
 
 
@@ -116,20 +114,6 @@ def _build_asana_comment(workflow_type: str, run_id: str, result: dict) -> str:
 
     lines += ["", "Full report posted to Slack."]
     return "\n".join(lines)
-
-
-def _post_asana_failure(task_gid: str, workflow_type: str, run_id: str, error: str) -> None:
-    try:
-        AsanaClient().add_comment(
-            task_gid,
-            f"Analysis failed\n\n"
-            f"{workflow_type.replace('-', ' ').title()}\n"
-            f"Run ID: {run_id}\n\n"
-            f"Error: {error}\n\n"
-            f"Check Kestra logs for details.",
-        )
-    except Exception as e:
-        logger.error(f"Failed to post Asana failure comment: {e}")
 
 
 if __name__ == "__main__":

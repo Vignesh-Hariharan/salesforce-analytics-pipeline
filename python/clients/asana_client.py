@@ -22,7 +22,7 @@ class AsanaClient:
         }
         logger.info("Initialized Asana client")
     
-    @retry_on_failure(max_attempts=3, delay=2.0, exceptions=(requests.RequestException,))
+    @retry_on_failure(max_attempts=3, delay=2.0, exceptions=(AsanaAPIError,))
     def get_incomplete_tasks(self, tag_names: List[str]) -> List[Dict]:
         try:
             start_time = time.time()
@@ -61,7 +61,7 @@ class AsanaClient:
             logger.error(f"Failed to get Asana tasks: {str(e)}")
             raise AsanaAPIError(f"Task retrieval failed: {str(e)}")
     
-    @retry_on_failure(max_attempts=2, delay=2.0, exceptions=(requests.RequestException,))
+    @retry_on_failure(max_attempts=2, delay=2.0, exceptions=(AsanaAPIError,))
     def upload_attachment(self, task_gid: str, file_path: Path) -> bool:
         try:
             start_time = time.time()
@@ -83,7 +83,7 @@ class AsanaClient:
             logger.error(f"Failed to upload attachment: {str(e)}")
             raise AsanaAPIError(f"Attachment upload failed: {str(e)}")
     
-    @retry_on_failure(max_attempts=2, delay=2.0, exceptions=(requests.RequestException,))
+    @retry_on_failure(max_attempts=2, delay=2.0, exceptions=(AsanaAPIError,))
     def add_comment(self, task_gid: str, comment_text: str) -> bool:
         try:
             start_time = time.time()
@@ -106,7 +106,7 @@ class AsanaClient:
             logger.error(f"Failed to add comment: {str(e)}")
             raise AsanaAPIError(f"Comment addition failed: {str(e)}")
     
-    @retry_on_failure(max_attempts=2, delay=2.0, exceptions=(requests.RequestException,))
+    @retry_on_failure(max_attempts=2, delay=2.0, exceptions=(AsanaAPIError,))
     def move_to_complete(self, task_gid: str) -> bool:
         try:
             start_time = time.time()
