@@ -78,12 +78,14 @@ def _update_asana_task(task_gid: str, workflow_type: str, run_id: str, result: d
             logger.info(f"Asana task {task_gid} already complete; skipping update")
             return
 
+        attached = 0
         for chart_path_str in result['chart_paths']:
             chart_path = Path(chart_path_str)
             if chart_path.exists():
-                client.upload_attachment(task_gid, chart_path)
+                if client.upload_attachment(task_gid, chart_path):
+                    attached += 1
 
-        client.add_comment(task_gid, _build_asana_comment(workflow_type, run_id, result))
+        client.add_comment(task_gid, _build_asana_comment(workflow_type, run_id, result, attached))
         client.move_to_complete(task_gid)
         logger.info(f"Asana task {task_gid} updated and marked complete")
     except Exception as e:
@@ -92,14 +94,14 @@ def _update_asana_task(task_gid: str, workflow_type: str, run_id: str, result: d
         logger.warning(f"Failed to update Asana task {task_gid}: {e}")
 
 
-def _build_asana_comment(workflow_type: str, run_id: str, result: dict) -> str:
+def _build_asana_comment(workflow_type: str, run_id: str, result: dict, attached: int) -> str:
     lines = [
         "Analysis complete",
         "",
         workflow_type.replace('-', ' ').title(),
         f"Records: {result['records_processed']} | Run: {run_id[:16]}",
         "",
-        "See 4 charts attached.",
+        f"See {attached} chart{'s' if attached != 1 else ''} attached." if attached else "No charts attached.",
     ]
 
     insights = [chunk for chunk in (result.get('insights') or '').split('\n\n') if chunk.strip()]
