@@ -4,6 +4,7 @@ namespace: salesforce.analytics
 description: |
   Every 6 hours, scan the configured Asana project for incomplete tasks that
   carry a workflow tag and dispatch each one through the analytics subflow.
+  Failed tasks stay open but are skipped until a newer 'Retry analytics' comment.
   This flow does not run any Python pipeline code itself — it only routes.
 
 triggers:
@@ -37,6 +38,32 @@ tasks:
       )
       resp.raise_for_status()
 
+      def retry_allowed(stories):
+          state = True
+          for story in sorted(stories, key=lambda s: s.get('created_at') or ''):
+              message = (story.get('text') or '').strip()
+              if message.startswith('Automated analysis failed.'):
+                  state = False
+              elif message == 'Retry analytics':
+                  state = True
+          return state
+
+      def task_stories(gid):
+          url = f'https://app.asana.com/api/1.0/tasks/{gid}/stories'
+          params = {'opt_fields': 'text,created_at', 'limit': 100}
+          stories = []
+          while True:
+              response = requests.get(url, headers={'Authorization': f'Bearer {token}'},
+                                      params=params, timeout=10)
+              response.raise_for_status()
+              payload = response.json()
+              stories.extend(payload.get('data', []))
+              page = payload.get('next_page')
+              offset = page.get('offset') if page else None
+              if not offset:
+                  return stories
+              params['offset'] = offset
+
       matched = []
       for task in resp.json().get('data', []):
           if task.get('completed'):
@@ -44,6 +71,13 @@ tasks:
           tags = {t['name'] for t in task.get('tags', [])}
           tag = next((t for t in target_tags if t in tags), None)
           if not tag:
+              continue
+          try:
+              if not retry_allowed(task_stories(task['gid'])):
+                  print(f"Skipping failed task {task['gid']}; awaiting explicit retry")
+                  continue
+          except requests.RequestException:
+              print(f"Skipping task {task['gid']}; unable to read retry state")
               continue
           matched.append({
               'workflow_type': tag,

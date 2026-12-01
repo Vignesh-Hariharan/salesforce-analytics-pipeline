@@ -45,6 +45,10 @@ fine without it (see [Optional LLM commentary](#optional-llm-commentary)).
   <img src="docs/images/architecture.svg" alt="Architecture: Asana request, Kestra poller and parameterized subflow, Python extract and MERGE load from the Salesforce API, dbt staging, intermediate and marts in Snowflake, charts delivered to Slack and Asana, with a failure handler and CI" width="100%"/>
 </p>
 
+## Failed requests and retries
+
+After execution retries are exhausted, the failure handler posts an Asana failure comment and alerts Slack. The scheduled poller checks task history and skips failed requests until a newer comment containing exactly `Retry analytics` is added. A failure to read task history also blocks dispatch. Tasks stay open for investigation. Manual triggers remain available. If posting the failure comment itself fails, investigate before resuming scheduled polling.
+
 ## Workflows
 
 | Asana tag                | Charts produced                                                                                                  | Use case                       |

@@ -61,14 +61,15 @@ tasks:
         body = json.dumps({"text": "\n".join(text_lines)}).encode("utf-8")
         req = urllib.request.Request(webhook, data=body,
                                      headers={"Content-Type": "application/json"})
+        notification_failed = False
         try:
             with urllib.request.urlopen(req, timeout=10) as r:
                 if r.status >= 300:
                     print(f"Slack returned {r.status}", file=sys.stderr)
-                    sys.exit(1)
+                    notification_failed = True
         except Exception as e:
             print(f"Slack post failed: {e}", file=sys.stderr)
-            sys.exit(1)
+            notification_failed = True
 
         token = os.getenv("ASANA_ACCESS_TOKEN")
         if asana_gid and token:
@@ -76,7 +77,8 @@ tasks:
                 "text": f"Automated analysis failed.\n"
                         f"Workflow: {workflow}\n"
                         f"Execution: {execution}\n"
-                        f"Error: {error[:500]}"
+                        f"Error: {error[:500]}\n"
+                        "To retry, add a comment containing exactly: Retry analytics"
             }}).encode("utf-8")
             req = urllib.request.Request(
                 f"https://app.asana.com/api/1.0/tasks/{asana_gid}/stories",
@@ -90,4 +92,7 @@ tasks:
                 urllib.request.urlopen(req, timeout=10)
             except Exception as e:
                 print(f"Asana failure-comment post failed: {e}", file=sys.stderr)
+                notification_failed = True
+        if notification_failed:
+            sys.exit(1)
         PY
