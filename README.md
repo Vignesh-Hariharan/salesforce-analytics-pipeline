@@ -2,7 +2,7 @@
 
 [![CI](https://github.com/Vignesh-Hariharan/salesforce-analytics-pipeline/actions/workflows/ci.yml/badge.svg)](https://github.com/Vignesh-Hariharan/salesforce-analytics-pipeline/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
-[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB.svg)](https://www.python.org/)
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11%2B-3776AB.svg)](https://www.python.org/)
 [![Snowflake](https://img.shields.io/badge/Snowflake-29B5E8.svg)](https://www.snowflake.com/)
 [![dbt](https://img.shields.io/badge/dbt-FF694B.svg)](https://www.getdbt.com/)
 [![Kestra](https://img.shields.io/badge/Kestra-6667AB.svg)](https://kestra.io/)
@@ -24,20 +24,28 @@ unit tests and CI.
 API extraction with batching, idempotent loads, metric derivation in SQL, and a
 tested, CI-checked codebase.
 
-An optional final step asks an LLM for a one-paragraph commentary per chart. It
-is a thin enrichment layer — the numbers come from SQL, and the pipeline runs
-fine without it (see [Optional LLM commentary](#optional-llm-commentary)).
+An optional final step asks an LLM for a short written read of the charts: a
+headline, then one finding per chart with its impact, a next step, and a
+severity. It is a thin enrichment layer — the numbers come from SQL, and the
+pipeline runs fine without it (see [Optional LLM commentary](#optional-llm-commentary)).
 
 ## Demo
 
-### Creating an Asana task
-<img src="docs/images/asana-task-creation.gif" alt="Asana task creation" width="900"/>
+**1. Request a report.** Create an Asana task and tag it with the workflow to run.
 
-### Workflow execution and Slack notification
-<img src="docs/images/kestra-workflow-slack.gif" alt="Kestra workflow and Slack" width="900"/>
+<img src="docs/images/asana-task-creation.gif" alt="Creating an Asana task and tagging it sales-pipeline-health" width="900"/>
 
-### Completed Asana task
-<img src="docs/images/asana-completed-task.png" alt="Completed Asana task" width="400"/>
+**2. Run and deliver.** The Kestra poller picks up the tagged task and runs the
+pipeline. The report lands in Slack with each chart under its finding, and the
+Asana task is closed with the charts attached.
+
+<img src="docs/images/kestra-workflow-slack.gif" alt="Kestra running the poller, the Slack report scrolling through findings and charts, then the completed Asana task" width="900"/>
+
+<details>
+<summary><b>The completed Asana task</b></summary>
+<br>
+<img src="docs/images/asana-completed-task.png" alt="Completed Asana task with the tag, four chart attachments and the formatted summary comment" width="450"/>
+</details>
 
 ## Architecture
 
@@ -81,12 +89,16 @@ estimate.
 ### Optional LLM commentary
 
 After the charts are rendered, an optional step sends them plus the SQL metric
-summary to the Gemini API (`gemini-2.5-flash-lite`) and asks for one short
-`Finding / Impact / Action` paragraph per chart. This is the only part of the
+summary to the Gemini API (`gemini-3.5-flash-lite`). The response is constrained
+to a JSON schema (`clients/gemini_client.py`): a one-line headline, one finding
+per chart with impact, action and a high/medium/low severity, and a list of data
+caveats for charts that look like a data problem rather than a business result.
+Slack and Asana render that same structure. This is the only part of the
 pipeline that touches a model, and it is deliberately non-critical:
 
 - If `GEMINI_API_KEY` is unset, the step is skipped.
 - If the API call fails, the run logs a warning and continues.
+- A typical run costs well under a cent; tokens and cost are logged to `pipeline_runs`.
 
 Either way the metrics, charts, Slack message, and Asana delivery are unaffected
 — the commentary is narrative on top of numbers that are already final.
@@ -125,7 +137,7 @@ dbt tests inside the pipeline so a failed test blocks delivery.
 - **Snowflake** — raw landing tables + dbt marts + `pipeline_runs`
 - **dbt** — staging, intermediate, and mart models with schema tests
 - **Python 3.11** — pandas, matplotlib, simple-salesforce, snowflake-connector-python
-- **Slack** — structured incoming-webhook notifications
+- **Slack** — Block Kit report with the charts inline (bot token), or text-only via an incoming webhook
 - **Asana** — request intake (tag-based) and result delivery
 - *Optional* — LLM chart commentary via the Gemini API (`google-genai`); skipped cleanly when no key is set
 
@@ -136,7 +148,7 @@ dbt tests inside the pipeline so a failed test blocks delivery.
 - Docker Desktop
 - Salesforce org with `OpportunityHistory` enabled (default for standard editions; a free Developer Edition org works)
 - Snowflake account
-- Slack incoming-webhook URL
+- Slack: a bot token with `chat:write` and `files:write` plus a channel ID (charts inline), or an incoming-webhook URL (text only)
 - Optional: Asana account + PAT + project GID
 - Optional: Gemini API key (enables the LLM chart commentary)
 
@@ -164,6 +176,16 @@ email), `KESTRA_BASIC_AUTH_PASSWORD`, and `KESTRA_DB_PASSWORD`. The compose
 file falls back to weak defaults when they are unset, so set them before
 exposing the stack beyond localhost.
 
+Access notes:
+- **Salesforce:** set `SALESFORCE_CONSUMER_KEY` / `SALESFORCE_CONSUMER_SECRET`
+  from an External Client App with the client credentials flow enabled and a
+  run-as user. Newer orgs disable SOAP username/password login, which the
+  username, password and security token variables fall back to.
+- **Snowflake:** `SNOWFLAKE_PRIVATE_KEY_PATH` enables key-pair auth; the
+  password is only needed without it.
+- **Slack:** invite the bot to the channel. Without a bot token the report goes
+  to the webhook as text, because webhooks cannot carry files.
+
 ### 3. Create Snowflake objects
 
 ```bash
@@ -183,7 +205,7 @@ the `raw_*` landing tables the loader writes to today.
 
 ```bash
 cd docker
-docker compose --env-file ../.env.docker up -d
+docker compose --env-file ../.env.docker up -d --build
 open http://localhost:8080
 ```
 
@@ -256,8 +278,8 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The suite covers the parts most likely to drift silently: Slack insight
-parsing, retry semantics, prompt rendering, environment-variable fallback,
+The suite covers the parts most likely to drift silently: the Slack message
+layout, retry semantics, prompt rendering, environment-variable fallback,
 and revenue-forecast metric assembly from dbt marts. CI runs `ruff`, `pytest`,
 `dbt parse`, and a YAML lint over the Kestra flows on every PR.
 
