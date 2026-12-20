@@ -95,7 +95,9 @@ def calculate_metrics(snow_client: SnowflakeClient) -> Dict:
         'closed_won': summary['CLOSED_WON'] or 0,
         'closed_lost': summary['CLOSED_LOST'] or 0,
         'close_rate': summary['CLOSE_RATE'] or 0.0,
-        'avg_days_to_close': summary['AVG_DAYS_TO_CLOSE'] or 0,
+        # None when no closed deal has usable dates; shown as n/a.
+        'avg_days_to_close': summary['AVG_DAYS_TO_CLOSE'],
+        'closed_before_created': summary['CLOSED_BEFORE_CREATED'] or 0,
         'pipeline_value': summary['PIPELINE_VALUE'] or 0,
         'avg_deal_size': summary['AVG_DEAL_SIZE'] or 0,
         'stage_breakdown': stage_breakdown,
@@ -216,13 +218,19 @@ def _chart_weekly_trend(snow_client: SnowflakeClient, out: Path) -> List[Path]:
     return [path]
 
 
+def _days(value) -> str:
+    return "n/a" if value is None else f"{value:.0f} days"
+
+
 def build_data_summary(metrics: Dict) -> str:
     lines = [
         f"Total Opportunities: {metrics['total_opportunities']}",
         f"Closed Won: {metrics['closed_won']}",
         f"Closed Lost: {metrics['closed_lost']}",
         f"Close Rate: {metrics['close_rate']:.1f}%",
-        f"Average Days to Close: {metrics['avg_days_to_close']:.0f} days",
+        f"Average Days to Close: {_days(metrics['avg_days_to_close'])}",
+        f"Closed deals with a close date before the created date (left out of days to close): "
+        f"{metrics.get('closed_before_created', 0)}",
         f"Pipeline Value: ${metrics['pipeline_value']:,.0f}",
         f"Average Deal Size: ${metrics['avg_deal_size']:,.0f}",
         "",

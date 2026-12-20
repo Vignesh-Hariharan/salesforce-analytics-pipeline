@@ -19,23 +19,30 @@ inputs:
   - id: asana_task_gid
     type: STRING
     required: false
-    defaults: ""
   - id: asana_task_url
     type: STRING
     required: false
-    defaults: ""
 
 tasks:
   - id: run
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner:
       type: io.kestra.plugin.core.runner.Process
+    interpreter: ["/bin/bash", "-c"]
     commands:
       - |
         set -euo pipefail
         export SNOWFLAKE_ACCOUNT=$(echo $SECRET_SNOWFLAKE_ACCOUNT | base64 -d)
         export SNOWFLAKE_USER=$(echo $SECRET_SNOWFLAKE_USER | base64 -d)
         export SNOWFLAKE_PASSWORD=$(echo $SECRET_SNOWFLAKE_PASSWORD | base64 -d)
+        export SNOWFLAKE_ROLE=$(echo $SECRET_SNOWFLAKE_ROLE | base64 -d)
+        # Optional key-pair auth: the secret holds the PEM key itself.
+        if [ -n "$SECRET_SNOWFLAKE_PRIVATE_KEY" ]; then
+          export SNOWFLAKE_PRIVATE_KEY_PATH=$(mktemp)
+          chmod 600 "$SNOWFLAKE_PRIVATE_KEY_PATH"
+          echo "$SECRET_SNOWFLAKE_PRIVATE_KEY" | base64 -d > "$SNOWFLAKE_PRIVATE_KEY_PATH"
+          trap 'rm -f "$SNOWFLAKE_PRIVATE_KEY_PATH"' EXIT
+        fi
         export SNOWFLAKE_DATABASE="SALES_ANALYTICS"
         export SNOWFLAKE_SCHEMA="OPPORTUNITIES"
         export SNOWFLAKE_WAREHOUSE="COMPUTE_WH"
@@ -43,14 +50,23 @@ tasks:
         export SALESFORCE_PASSWORD=$(echo $SECRET_SALESFORCE_PASSWORD | base64 -d)
         export SALESFORCE_SECURITY_TOKEN=$(echo $SECRET_SALESFORCE_SECURITY_TOKEN | base64 -d)
         export SALESFORCE_DOMAIN=$(echo $SECRET_SALESFORCE_DOMAIN | base64 -d)
+        export SALESFORCE_CONSUMER_KEY=$(echo $SECRET_SALESFORCE_CONSUMER_KEY | base64 -d)
+        export SALESFORCE_CONSUMER_SECRET=$(echo $SECRET_SALESFORCE_CONSUMER_SECRET | base64 -d)
         export GEMINI_API_KEY=$(echo $SECRET_GEMINI_API_KEY | base64 -d)
         export SLACK_WEBHOOK_URL=$(echo $SECRET_SLACK_WEBHOOK_URL | base64 -d)
+        export SLACK_BOT_TOKEN=$(echo $SECRET_SLACK_BOT_TOKEN | base64 -d)
+        export SLACK_CHANNEL_ID=$(echo $SECRET_SLACK_CHANNEL_ID | base64 -d)
         export ASANA_ACCESS_TOKEN=$(echo $SECRET_ASANA_ACCESS_TOKEN | base64 -d)
         export ASANA_PROJECT_GID=$(echo $SECRET_ASANA_PROJECT_GID | base64 -d)
 
         cd /app/python
-        python3 -m pip install -q -r requirements.txt
-        python3 main.py "{{ inputs.workflow_type }}" "{{ inputs.asana_task_gid }}" "{{ inputs.asana_task_url }}"
+        # Python 3.12 and the requirements are baked into the image (docker/Dockerfile).
+        python main.py "$WORKFLOW_TYPE" "$ASANA_TASK_GID" "$ASANA_TASK_URL"
+    # Inputs reach the script as environment variables, never as shell text.
+    env:
+      WORKFLOW_TYPE: "{{ inputs.workflow_type }}"
+      ASANA_TASK_GID: "{{ inputs.asana_task_gid ?? '' }}"
+      ASANA_TASK_URL: "{{ inputs.asana_task_url ?? '' }}"
     retry:
       type: constant
       interval: PT30S
@@ -64,6 +80,7 @@ errors:
     flowId: analytics-failure-handler
     inputs:
       workflow_type: "{{ inputs.workflow_type }}"
-      asana_task_gid: "{{ inputs.asana_task_gid }}"
+      asana_task_gid: "{{ inputs.asana_task_gid ?? '' }}"
       execution_id: "{{ execution.id }}"
-      error_message: "{{ (errorLogs() | length) > 0 ? errorLogs()[0]['message'] : 'No error log captured; see the Kestra execution.' }}"
+      # errorLogs() only works inside worker tasks, not in a Subflow's inputs.
+      error_message: "The pipeline run failed after 3 attempts; see execution {{ execution.id }} in Kestra for the log."

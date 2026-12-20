@@ -1,4 +1,4 @@
-from typing import Dict, List, Tuple
+from typing import Dict, List, Optional, Tuple
 
 from clients.gemini_client import GeminiClient
 from clients.salesforce_client import SalesforceClient
@@ -54,14 +54,17 @@ def chart_path(name: str, output_dir: Path) -> Path:
 
 
 def generate_optional_commentary(workflow_type: str, data_summary: str,
-                                 chart_paths: List[Path]) -> Tuple[str, Dict]:
+                                 chart_paths: List[Path]) -> Tuple[Optional[Dict], Dict]:
+    """Return (commentary, stats). Commentary is a dict with headline, findings
+    and data_caveats (see clients/gemini_client.Commentary), or None when the
+    optional LLM step is off or fails."""
     empty_stats = {'tokens': 0, 'cost': 0.0}
     if not settings.is_llm_commentary_enabled():
         if os.getenv('SKIP_AI', '').lower() in ('1', 'true', 'yes'):
             logger.info("SKIP_AI set; skipping optional LLM commentary")
         else:
             logger.info("GEMINI_API_KEY not set; skipping optional LLM commentary")
-        return "", empty_stats
+        return None, empty_stats
 
     prompt, temperature = get_prompt(workflow_type, data_summary)
     try:
@@ -70,4 +73,4 @@ def generate_optional_commentary(workflow_type: str, data_summary: str,
         return result['insights'], {'tokens': result['total_tokens'], 'cost': result['cost']}
     except GeminiAPIError as e:
         logger.warning(f"LLM commentary unavailable; continuing without it: {e}")
-        return "", empty_stats
+        return None, empty_stats

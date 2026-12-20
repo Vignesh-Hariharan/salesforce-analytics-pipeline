@@ -9,7 +9,7 @@ from main import _build_asana_comment
 
 def test_attachment_count():
     result = {"records_processed": 3}
-    for count, expected in [(0, "No charts attached."), (1, "See 1 chart attached."), (2, "See 2 charts attached.")]:
+    for count, expected in [(0, "No charts attached"), (1, "| 1 chart attached"), (2, "| 2 charts attached")]:
         assert expected in _build_asana_comment("sales-pipeline-health", "run", result, count)
 
 

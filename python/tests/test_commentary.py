@@ -10,7 +10,7 @@ def test_commentary_skipped_when_unconfigured(monkeypatch):
     insights, stats = shared.generate_optional_commentary(
         "sales-pipeline-health", "Total Opportunities: 10", [])
 
-    assert insights == ""
+    assert insights is None
     assert stats == {"tokens": 0, "cost": 0.0}
 
 
@@ -22,7 +22,7 @@ def test_commentary_skipped_when_skip_ai_set(monkeypatch):
     insights, stats = shared.generate_optional_commentary(
         "sales-pipeline-health", "Total Opportunities: 10", [])
 
-    assert insights == ""
+    assert insights is None
     assert stats == {"tokens": 0, "cost": 0.0}
 
 
@@ -38,7 +38,7 @@ def test_commentary_degrades_on_api_error(monkeypatch):
     insights, stats = shared.generate_optional_commentary(
         "sales-pipeline-health", "Total Opportunities: 10", [])
 
-    assert insights == ""
+    assert insights is None
     assert stats == {"tokens": 0, "cost": 0.0}
 
 
@@ -51,12 +51,13 @@ def test_commentary_returns_model_output_when_configured(monkeypatch):
             pass
 
         def generate_insights(self, prompt, chart_paths):
-            return {"insights": "Finding: X", "total_tokens": 1234, "cost": 0.0012}
+            return {"insights": {"headline": "X", "findings": [], "data_caveats": []},
+                    "total_tokens": 1234, "cost": 0.0012}
 
     monkeypatch.setattr(shared, "GeminiClient", FakeClient)
 
     insights, stats = shared.generate_optional_commentary(
         "sales-pipeline-health", "Total Opportunities: 10", [])
 
-    assert insights == "Finding: X"
+    assert insights["headline"] == "X"
     assert stats == {"tokens": 1234, "cost": 0.0012}

@@ -18,11 +18,9 @@ inputs:
   - id: asana_task_gid
     type: STRING
     required: false
-    defaults: ""
   - id: asana_task_url
     type: STRING
     required: false
-    defaults: ""
 
 tasks:
   - id: dispatch
@@ -36,5 +34,5 @@ tasks:
         wait: true
         inputs:
           workflow_type: "{{ taskrun.value }}"
-          asana_task_gid: "{{ inputs.asana_task_gid }}"
-          asana_task_url: "{{ inputs.asana_task_url }}"
+          asana_task_gid: "{{ inputs.asana_task_gid ?? '' }}"
+          asana_task_url: "{{ inputs.asana_task_url ?? '' }}"

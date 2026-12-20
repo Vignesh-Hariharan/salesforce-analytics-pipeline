@@ -16,22 +16,21 @@ inputs:
   - id: asana_task_gid
     type: STRING
     required: false
-    defaults: ""
   - id: error_message
     type: STRING
     required: false
-    defaults: "(no error message captured)"
 
 tasks:
   - id: notify
     type: io.kestra.plugin.scripts.shell.Commands
     taskRunner:
       type: io.kestra.plugin.core.runner.Process
+    interpreter: ["/bin/bash", "-c"]
     env:
       WORKFLOW_TYPE: "{{ inputs.workflow_type }}"
       EXECUTION_ID: "{{ inputs.execution_id }}"
-      ASANA_TASK_GID: "{{ inputs.asana_task_gid }}"
-      ERROR_MESSAGE: "{{ inputs.error_message }}"
+      ASANA_TASK_GID: "{{ inputs.asana_task_gid ?? '' }}"
+      ERROR_MESSAGE: "{{ inputs.error_message ?? '(no error message captured)' }}"
     commands:
       - |
         set -euo pipefail

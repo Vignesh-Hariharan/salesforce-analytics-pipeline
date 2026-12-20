@@ -1,4 +1,5 @@
 import argparse
+import html
 import sys
 import uuid
 from datetime import datetime
@@ -40,6 +41,7 @@ def run_workflow(workflow_type: str,
             asana_task_url=asana_task_url,
             asana_note=None if settings.is_asana_configured()
                       else 'Asana integration not configured — task updates skipped.',
+            chart_paths=result['chart_paths'],
         )
 
         if asana_task_gid:
@@ -85,7 +87,7 @@ def _update_asana_task(task_gid: str, workflow_type: str, run_id: str, result: d
                 if client.upload_attachment(task_gid, chart_path):
                     attached += 1
 
-        client.add_comment(task_gid, _build_asana_comment(workflow_type, run_id, result, attached))
+        client.add_comment(task_gid, _build_asana_comment(workflow_type, run_id, result, attached), html=True)
         client.move_to_complete(task_gid)
         logger.info(f"Asana task {task_gid} updated and marked complete")
     except Exception as e:
@@ -95,27 +97,45 @@ def _update_asana_task(task_gid: str, workflow_type: str, run_id: str, result: d
 
 
 def _build_asana_comment(workflow_type: str, run_id: str, result: dict, attached: int) -> str:
-    lines = [
-        "Analysis complete",
-        "",
-        workflow_type.replace('-', ' ').title(),
-        f"Records: {result['records_processed']} | Run: {run_id[:16]}",
-        "",
-        f"See {attached} chart{'s' if attached != 1 else ''} attached." if attached else "No charts attached.",
-    ]
+    """Asana rich-text comment: headline, one bullet per chart, data notes."""
+    from clients.slack_client import CHART_TITLES, WORKFLOW_TITLES
 
-    insights = [chunk for chunk in (result.get('insights') or '').split('\n\n') if chunk.strip()]
-    if insights:
-        lines.append("Each insight below corresponds to one chart.")
-        lines.append("")
-        lines.extend(f"[Chart {i + 1}]\n{insight}" for i, insight in enumerate(insights))
+    def esc(text) -> str:
+        return html.escape(str(text), quote=False)
+
+    title = WORKFLOW_TITLES.get(workflow_type, workflow_type.replace('-', ' ').title())
+    commentary = result.get('insights') or {}
+    parts = [f"<body><strong>{esc(title)}</strong>"]
+    if commentary.get('headline'):
+        parts.append(f"\n{esc(commentary['headline'])}")
+    charts = (f"{attached} chart{'s' if attached != 1 else ''} attached" if attached
+              else "No charts attached")
+    parts.append(f"\n\n<em>Records: {result['records_processed']} | Run: {esc(run_id)} | {charts}</em>")
+
+    findings = commentary.get('findings') or []
+    if findings:
+        chart_titles = CHART_TITLES.get(workflow_type, [])
+        parts.append("<ul>")
+        for f in findings:
+            n = f.get('chart', 0)
+            chart = chart_titles[n - 1] if 0 < n <= len(chart_titles) else f"Chart {n}"
+            parts.append(
+                f"<li><strong>{esc(f.get('title', ''))}</strong> ({esc(f.get('severity', ''))}, "
+                f"{esc(chart)})\n{esc(f.get('finding', ''))}\n"
+                f"<strong>Impact:</strong> {esc(f.get('impact', ''))}\n"
+                f"<strong>Action:</strong> {esc(f.get('action', ''))}</li>")
+        parts.append("</ul>")
+
+    caveats = commentary.get('data_caveats') or []
+    if caveats:
+        parts.append("<strong>Data notes</strong><ul>"
+                     + "".join(f"<li>{esc(c)}</li>" for c in caveats) + "</ul>")
 
     stats = result.get('gemini_stats') or {}
     if stats.get('tokens'):
-        lines += ["", f"LLM commentary: {stats['tokens']} tokens (${stats['cost']:.4f})."]
-
-    lines += ["", "Full report posted to Slack."]
-    return "\n".join(lines)
+        parts.append(f"<em>LLM commentary: {stats['tokens']} tokens (${stats['cost']:.4f}).</em>\n")
+    parts.append("Full report posted to Slack.</body>")
+    return "".join(parts)
 
 
 if __name__ == "__main__":

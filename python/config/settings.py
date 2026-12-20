@@ -40,22 +40,36 @@ def _required(name: str) -> str:
 
 SNOWFLAKE_ACCOUNT   = _required('SNOWFLAKE_ACCOUNT')
 SNOWFLAKE_USER      = _required('SNOWFLAKE_USER')
-SNOWFLAKE_PASSWORD  = _required('SNOWFLAKE_PASSWORD')
+# Key-pair auth is used instead of the password when a key path is set.
+SNOWFLAKE_PRIVATE_KEY_PATH = os.getenv('SNOWFLAKE_PRIVATE_KEY_PATH')
+SNOWFLAKE_PASSWORD  = os.getenv('SNOWFLAKE_PASSWORD') if SNOWFLAKE_PRIVATE_KEY_PATH else _required('SNOWFLAKE_PASSWORD')
+SNOWFLAKE_ROLE      = os.getenv('SNOWFLAKE_ROLE')
 SNOWFLAKE_DATABASE  = _required('SNOWFLAKE_DATABASE')
 SNOWFLAKE_SCHEMA    = _required('SNOWFLAKE_SCHEMA')
 SNOWFLAKE_WAREHOUSE = _required('SNOWFLAKE_WAREHOUSE')
 
-SALESFORCE_USERNAME       = _required('SALESFORCE_USERNAME')
-SALESFORCE_PASSWORD       = _required('SALESFORCE_PASSWORD')
-SALESFORCE_SECURITY_TOKEN = _required('SALESFORCE_SECURITY_TOKEN')
+# Preferred: OAuth client credentials from an External Client App. With these set,
+# SALESFORCE_DOMAIN must be the org's My Domain prefix (e.g. yourorg.my).
+SALESFORCE_CONSUMER_KEY    = os.getenv('SALESFORCE_CONSUMER_KEY')
+SALESFORCE_CONSUMER_SECRET = (_required('SALESFORCE_CONSUMER_SECRET')
+                              if SALESFORCE_CONSUMER_KEY else None)
+# Legacy SOAP login, only used when no consumer key is set.
+SALESFORCE_USERNAME       = None if SALESFORCE_CONSUMER_KEY else _required('SALESFORCE_USERNAME')
+SALESFORCE_PASSWORD       = None if SALESFORCE_CONSUMER_KEY else _required('SALESFORCE_PASSWORD')
+SALESFORCE_SECURITY_TOKEN = None if SALESFORCE_CONSUMER_KEY else _required('SALESFORCE_SECURITY_TOKEN')
 SALESFORCE_DOMAIN         = os.getenv('SALESFORCE_DOMAIN') or 'login'
 
-SLACK_WEBHOOK_URL = _required('SLACK_WEBHOOK_URL')
+# With a bot token and channel the report is posted with its charts; the
+# incoming webhook (text only) is the fallback and is then optional.
+SLACK_BOT_TOKEN  = os.getenv('SLACK_BOT_TOKEN')
+SLACK_CHANNEL_ID = os.getenv('SLACK_CHANNEL_ID')
+SLACK_WEBHOOK_URL = (os.getenv('SLACK_WEBHOOK_URL') if SLACK_BOT_TOKEN and SLACK_CHANNEL_ID
+                     else _required('SLACK_WEBHOOK_URL'))
 
 # Optional LLM chart commentary. Absent a key (or with SKIP_AI set), the pipeline
 # still extracts, loads, computes metrics, renders charts, and delivers them.
 GEMINI_API_KEY = os.getenv('GEMINI_API_KEY')
-GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-2.5-flash-lite')
+GEMINI_MODEL = os.getenv('GEMINI_MODEL', 'gemini-3.5-flash-lite')
 
 ASANA_ACCESS_TOKEN = os.getenv('ASANA_ACCESS_TOKEN')
 ASANA_PROJECT_GID  = os.getenv('ASANA_PROJECT_GID')

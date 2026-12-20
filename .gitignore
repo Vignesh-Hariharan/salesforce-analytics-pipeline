@@ -1,5 +1,5 @@
-.env
-.env.docker
+# Any env file, including editor copies such as ".env 2"; keep the templates.
+.env*
 !.env.example
 !.env.docker.example
 
