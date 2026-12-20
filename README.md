@@ -14,20 +14,14 @@ raw tables in Snowflake, transforms them with dbt into analytics marts,
 renders four charts with matplotlib, and delivers the results to Slack and
 back to the Asana task.
 
-Built as a proof of concept to show end-to-end pipeline design: batched API
-extraction, idempotent `MERGE` loads into a raw landing layer, governed metric
-derivation in dbt (funnel, time-in-stage, forecast weights), a single
-parameterized Kestra subflow with a scheduled poller and a failure handler, plus
-unit tests and CI.
-
-**What this demonstrates:** orchestration (Kestra), ELT with dbt on Snowflake,
-API extraction with batching, idempotent loads, metric derivation in SQL, and a
-tested, CI-checked codebase.
+It is a proof of concept. Every metric (funnel,
+time in stage, forecast weights) is defined in dbt, loads can be rerun without
+creating duplicates, and a failed run reports back to the person who asked. The
+[case study](https://vignesh-hariharan.github.io/projects/salesforce/) is a shorter read.
 
 An optional final step asks an LLM for a short written read of the charts: a
 headline, then one finding per chart with its impact, a next step, and a
-severity. It is a thin enrichment layer — the numbers come from SQL, and the
-pipeline runs fine without it (see [Optional LLM commentary](#optional-llm-commentary)).
+severity. The numbers come from SQL, and the pipeline runs fine without it (see [Optional LLM commentary](#optional-llm-commentary)).
 
 ## Demo
 
@@ -94,14 +88,13 @@ to a JSON schema (`clients/gemini_client.py`): a one-line headline, one finding
 per chart with impact, action and a high/medium/low severity, and a list of data
 caveats for charts that look like a data problem rather than a business result.
 Slack and Asana render that same structure. This is the only part of the
-pipeline that touches a model, and it is deliberately non-critical:
+pipeline that calls a model, and nothing depends on it:
 
 - If `GEMINI_API_KEY` is unset, the step is skipped.
 - If the API call fails, the run logs a warning and continues.
 - A typical run costs well under a cent; tokens and cost are logged to `pipeline_runs`.
 
-Either way the metrics, charts, Slack message, and Asana delivery are unaffected
-— the commentary is narrative on top of numbers that are already final.
+Either way the metrics, charts, Slack message, and Asana delivery stay the same.
 
 ## Design decisions
 
@@ -132,14 +125,14 @@ first run closes the task and the others skip it).
 
 ## Tech stack
 
-- **Kestra** — orchestration (subflow + ForEach + failure handler)
-- **Salesforce REST/SOQL** — `Opportunity`, `Task`, `OpportunityHistory`
-- **Snowflake** — raw landing tables + dbt marts + `pipeline_runs`
-- **dbt** — staging, intermediate, and mart models with schema tests
-- **Python 3.11** — pandas, matplotlib, simple-salesforce, snowflake-connector-python
-- **Slack** — Block Kit report with the charts inline (bot token), or text-only via an incoming webhook
-- **Asana** — request intake (tag-based) and result delivery
-- *Optional* — LLM chart commentary via the Gemini API (`google-genai`); skipped cleanly when no key is set
+- **Kestra**: orchestration (subflow + ForEach + failure handler)
+- **Salesforce REST/SOQL**: `Opportunity`, `Task`, `OpportunityHistory`
+- **Snowflake**: raw landing tables + dbt marts + `pipeline_runs`
+- **dbt**: staging, intermediate, and mart models with schema tests
+- **Python 3.11**: pandas, matplotlib, simple-salesforce, snowflake-connector-python
+- **Slack**: Block Kit report with the charts inline (bot token), or text-only via an incoming webhook
+- **Asana**: request intake (tag-based) and result delivery
+- *Optional*: LLM chart commentary via the Gemini API (`google-genai`); skipped cleanly when no key is set
 
 ## Setup
 
@@ -167,7 +160,7 @@ cp .env.docker.example  .env.docker   # docker-compose
 ```
 
 Then fill them in. The Kestra flows decode the base64 values at task start.
-Base64 is encoding, not encryption — both files are gitignored, but the
+Base64 is encoding, not encryption. Both files are gitignored, but the
 `.env.docker` form is no more secure than `.env`.
 
 `.env.docker` also carries three plain (non-base64) values that configure the
@@ -211,7 +204,7 @@ open http://localhost:8080
 
 Kestra requires Basic Authentication; log in with the
 `KESTRA_BASIC_AUTH_USERNAME` / `KESTRA_BASIC_AUTH_PASSWORD` values from
-`.env.docker`. The UI and API are bound to `127.0.0.1` only — put the stack
+`.env.docker`. The UI and API are bound to `127.0.0.1` only. Put the stack
 behind an authenticating reverse proxy before exposing it to a network.
 
 In the Kestra UI, create the four flows under the `salesforce.analytics`
@@ -266,7 +259,7 @@ python main.py sales-pipeline-health --skip-ai # metrics + charts only, no LLM s
 | `fct_pipeline_stage_metrics`  | Open pipeline by stage.                                                |
 | `fct_stage_conversion`        | Cohort funnel progression by stage, from stage history.                |
 | `fct_stage_duration`          | Average days per stage.                                                |
-| `fct_stage_win_probability`   | Governed win probability with historical/default flag.                 |
+| `fct_stage_win_probability`   | Win probability with historical/default flag.                 |
 | `fct_revenue_forecast`        | Weighted forecast by open stage.                                       |
 | `fct_rep_performance`         | Closed-opportunity metrics per rep.                                    |
 
@@ -278,7 +271,7 @@ pip install -r requirements-dev.txt
 pytest
 ```
 
-The suite covers the parts most likely to drift silently: the Slack message
+The suite covers the Slack message
 layout, retry semantics, prompt rendering, environment-variable fallback,
 and revenue-forecast metric assembly from dbt marts. CI runs `ruff`, `pytest`,
 `dbt parse`, and a YAML lint over the Kestra flows on every PR.
