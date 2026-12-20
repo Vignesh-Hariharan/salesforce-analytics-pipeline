@@ -126,9 +126,9 @@ Either way the metrics, charts, Slack message, and Asana delivery are unaffected
   final. A missing key or an API error is logged and the run continues.
 
 What I'd change for production volume: incremental extraction on `SystemModstamp`
-with a periodic full reconciliation, Asana webhooks instead of polling, a prebuilt
-runtime image instead of installing dependencies at task start, and running the
-dbt tests inside the pipeline so a failed test blocks delivery.
+with a periodic full reconciliation, Asana webhooks instead of polling, and
+delivering every report when one task carries several workflow tags (today the
+first run closes the task and the others skip it).
 
 ## Tech stack
 
