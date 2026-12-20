@@ -1,6 +1,7 @@
 from simple_salesforce import Salesforce
 from typing import List, Dict, Iterable
 import time
+from datetime import datetime, timezone
 from utils.logger import setup_logger
 from utils.error_handler import retry_on_failure, SalesforceExtractError
 from config import settings
@@ -21,6 +22,12 @@ def _quote_ids(ids: List[str]) -> str:
     return "','".join(ids)
 
 
+
+def _to_utc_naive(value: str):
+    # Salesforce returns e.g. 2026-12-20T02:23:30.000+0000, which Snowflake
+    # will not parse into TIMESTAMP_NTZ; store it as naive UTC.
+    return datetime.strptime(value, '%Y-%m-%dT%H:%M:%S.%f%z').astimezone(timezone.utc).replace(tzinfo=None)
+
 class SalesforceClient:
     def __init__(self):
         self.sf = None
@@ -29,12 +36,21 @@ class SalesforceClient:
     @retry_on_failure(max_attempts=3, delay=2.0, exceptions=(Exception,))
     def _connect(self):
         try:
-            self.sf = Salesforce(
-                username=settings.SALESFORCE_USERNAME,
-                password=settings.SALESFORCE_PASSWORD,
-                security_token=settings.SALESFORCE_SECURITY_TOKEN,
-                domain=settings.SALESFORCE_DOMAIN
-            )
+            if settings.SALESFORCE_CONSUMER_KEY:
+                # OAuth client credentials (External Client App). New orgs turn off
+                # the SOAP username/password login, and Salesforce is retiring it.
+                self.sf = Salesforce(
+                    consumer_key=settings.SALESFORCE_CONSUMER_KEY,
+                    consumer_secret=settings.SALESFORCE_CONSUMER_SECRET,
+                    domain=settings.SALESFORCE_DOMAIN,
+                )
+            else:
+                self.sf = Salesforce(
+                    username=settings.SALESFORCE_USERNAME,
+                    password=settings.SALESFORCE_PASSWORD,
+                    security_token=settings.SALESFORCE_SECURITY_TOKEN,
+                    domain=settings.SALESFORCE_DOMAIN
+                )
             logger.info("Connected to Salesforce")
         except Exception as e:
             logger.error(f"Salesforce connection failed: {e}")
@@ -135,7 +151,7 @@ class SalesforceClient:
                         'history_id': r['Id'],
                         'opportunity_id': r['OpportunityId'],
                         'stage_name': r['StageName'],
-                        'entered_at': r['CreatedDate'],
+                        'entered_at': _to_utc_naive(r['CreatedDate']),
                     })
 
             logger.info(f"Extracted {len(transitions)} stage transitions in "

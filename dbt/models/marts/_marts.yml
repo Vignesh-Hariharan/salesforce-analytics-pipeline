@@ -32,6 +32,8 @@ models:
       Single-row pipeline health headline metrics.
       close_rate is won / (won + lost); open opportunities are excluded.
       avg_deal_size is the average won deal.
+      avg_days_to_close leaves out closed deals whose close date is before the
+      created date; closed_before_created counts them.
 
   - name: fct_pipeline_stage_metrics
     description: Open pipeline breakdown by stage.

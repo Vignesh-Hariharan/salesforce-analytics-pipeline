@@ -7,7 +7,7 @@ with spine as (
     {{ dbt_utils.date_spine(
         datepart="day",
         start_date="cast('" ~ var('date_spine_start') ~ "' as date)",
-        end_date="dateadd('day', 1, current_date)"
+        end_date="dateadd('day', 1, " ~ utc_today() ~ ")"
     ) }}
 )
 

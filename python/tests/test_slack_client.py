@@ -1,31 +1,56 @@
 from clients.slack_client import SlackClient
 
 
-def test_parse_insights_groups_at_finding_markers():
-    raw = (
-        "Finding: A first observation\n"
-        "Impact: Some impact\n"
-        "Action: Take this step\n"
-        "\n"
-        "Finding: A second observation\n"
-        "Impact: Other impact\n"
-        "Action: Different step\n"
-    )
-    parsed = SlackClient._parse_insights(raw)
-    assert len(parsed) == 2
-    assert parsed[0].startswith("Finding: A first observation")
-    assert "Action: Take this step" in parsed[0]
-    assert parsed[1].startswith("Finding: A second observation")
+COMMENTARY = {
+    "headline": "Pipeline is $1.4M with 19 open deals",
+    "findings": [
+        {"chart": 1, "title": "Mid-funnel heavy", "finding": "4 deals in Value Proposition",
+         "impact": "Late stages thin", "action": "Review mid-stage deals", "severity": "medium"},
+        {"chart": 2, "title": "Strong progression", "finding": "90-100% move on",
+         "impact": "Healthy", "action": "Keep qualification", "severity": "low"},
+    ],
+    "data_caveats": ["All records created in one week"],
+}
 
 
-def test_parse_insights_handles_blank_input():
-    assert SlackClient._parse_insights("") == []
+def _client():
+    return SlackClient.__new__(SlackClient)
 
 
-def test_parse_insights_preserves_special_characters():
-    raw = "Finding: Deals <7 days old & >$50K converting at 30%"
-    parsed = SlackClient._parse_insights(raw)
-    assert parsed == ["Finding: Deals <7 days old & >$50K converting at 30%"]
+def test_blocks_put_each_chart_under_its_finding():
+    blocks = _client()._build_blocks("sales-pipeline-health", {}, COMMENTARY, None, None, ["F1", "F2"])
+    kinds = [b["type"] for b in blocks]
+    first_finding = next(i for i, b in enumerate(blocks)
+                         if b["type"] == "section" and "Mid-funnel heavy" in b.get("text", {}).get("text", ""))
+    assert blocks[first_finding + 1] == {
+        "type": "image", "slack_file": {"id": "F1"}, "alt_text": "Open opportunities by stage",
+        "title": {"type": "plain_text", "text": "Open opportunities by stage"}}
+    assert kinds.count("image") == 2
+    assert any("Data notes" in e["text"] for b in blocks if b["type"] == "context" for e in b["elements"])
+
+
+def test_blocks_lead_with_headline_and_severity_icons():
+    blocks = _client()._build_blocks("sales-pipeline-health", {}, COMMENTARY, None, None, [])
+    assert blocks[1]["text"]["text"] == "*Pipeline is $1.4M with 19 open deals*"
+    texts = " ".join(b.get("text", {}).get("text", "") for b in blocks if b["type"] == "section")
+    assert ":large_orange_circle: *Mid-funnel heavy*" in texts
+    assert ":large_green_circle: *Strong progression*" in texts
+    assert "image" not in [b["type"] for b in blocks]
+
+
+def test_blocks_without_commentary_still_show_charts():
+    blocks = _client()._build_blocks("revenue-forecast", {}, None, "https://app.asana.com/x", None,
+                                     ["F1", None, "F3"])
+    images = [b for b in blocks if b["type"] == "image"]
+    assert [b["slack_file"]["id"] for b in images] == ["F1", "F3"]
+    assert blocks[-1]["type"] == "actions"
+
+
+def test_finding_text_keeps_special_characters():
+    text = SlackClient._format_finding({"title": "Small deals", "finding": "Deals <7 days old & >$50K",
+                                        "impact": "x", "action": "y", "severity": "high"})
+    assert "Deals <7 days old & >$50K" in text
+    assert text.startswith(":red_circle:")
 
 
 def test_format_metrics_pipeline_health_uses_close_rate_and_value():

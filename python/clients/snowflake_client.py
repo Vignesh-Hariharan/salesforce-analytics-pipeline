@@ -1,3 +1,4 @@
+import os
 import snowflake.connector
 from typing import List, Dict, Optional
 import time
@@ -8,83 +9,43 @@ from config import settings
 
 logger = setup_logger(__name__)
 
-MERGE_BATCH_SIZE = 500
+INSERT_BATCH_SIZE = 5000
 
-_RAW_OPPORTUNITY_MERGE = """
-MERGE INTO raw_opportunities t
-USING (
-    SELECT
-        %(opportunity_id)s   AS opportunity_id,
-        %(opportunity_name)s AS opportunity_name,
-        %(amount)s           AS amount,
-        %(stage_name)s       AS stage_name,
-        %(created_date)s     AS created_date,
-        %(close_date)s       AS close_date,
-        %(is_closed)s        AS is_closed,
-        %(is_won)s           AS is_won,
-        %(owner_id)s         AS owner_id,
-        %(owner_name)s       AS owner_name
-) s
-ON t.opportunity_id = s.opportunity_id
-WHEN MATCHED THEN UPDATE SET
-    opportunity_name = s.opportunity_name,
-    amount           = s.amount,
-    stage_name       = s.stage_name,
-    close_date       = s.close_date,
-    is_closed        = s.is_closed,
-    is_won           = s.is_won,
-    owner_id         = s.owner_id,
-    owner_name       = s.owner_name,
-    load_timestamp   = CURRENT_TIMESTAMP()
-WHEN NOT MATCHED THEN INSERT (
-    opportunity_id, opportunity_name, amount, stage_name,
-    created_date, close_date, is_closed, is_won,
-    owner_id, owner_name
-) VALUES (
-    s.opportunity_id, s.opportunity_name, s.amount, s.stage_name,
-    s.created_date, s.close_date, s.is_closed, s.is_won,
-    s.owner_id, s.owner_name
-)
-"""
+# Each load inserts the batch into a temporary table (the connector turns a
+# multi-row INSERT into one statement), then runs a single MERGE from it. A MERGE
+# per row took seconds each.
+_MERGE_SPECS = {
+    'raw_opportunities': {
+        'key': 'opportunity_id',
+        'columns': ['opportunity_id', 'opportunity_name', 'amount', 'stage_name', 'created_date',
+                    'close_date', 'is_closed', 'is_won', 'owner_id', 'owner_name'],
+        'update': ['opportunity_name', 'amount', 'stage_name', 'close_date',
+                   'is_closed', 'is_won', 'owner_id', 'owner_name'],
+    },
+    'raw_activities': {
+        'key': 'activity_id',
+        'columns': ['activity_id', 'opportunity_id', 'activity_type', 'activity_date', 'owner_id'],
+        'update': ['activity_type', 'activity_date'],
+    },
+    'raw_stage_history': {
+        'key': 'history_id',
+        'columns': ['history_id', 'opportunity_id', 'stage_name', 'entered_at'],
+        'update': [],
+    },
+}
 
-_RAW_ACTIVITY_MERGE = """
-MERGE INTO raw_activities t
-USING (
-    SELECT
-        %(activity_id)s    AS activity_id,
-        %(opportunity_id)s AS opportunity_id,
-        %(activity_type)s  AS activity_type,
-        %(activity_date)s  AS activity_date,
-        %(owner_id)s       AS owner_id
-) s
-ON t.activity_id = s.activity_id
-WHEN MATCHED THEN UPDATE SET
-    activity_type  = s.activity_type,
-    activity_date  = s.activity_date,
-    load_timestamp = CURRENT_TIMESTAMP()
-WHEN NOT MATCHED THEN INSERT (
-    activity_id, opportunity_id, activity_type, activity_date, owner_id
-) VALUES (
-    s.activity_id, s.opportunity_id, s.activity_type, s.activity_date, s.owner_id
-)
-"""
 
-_RAW_STAGE_HISTORY_MERGE = """
-MERGE INTO raw_stage_history t
-USING (
-    SELECT
-        %(history_id)s     AS history_id,
-        %(opportunity_id)s AS opportunity_id,
-        %(stage_name)s     AS stage_name,
-        %(entered_at)s     AS entered_at
-) s
-ON t.history_id = s.history_id
-WHEN NOT MATCHED THEN INSERT (
-    history_id, opportunity_id, stage_name, entered_at
-) VALUES (
-    s.history_id, s.opportunity_id, s.stage_name, s.entered_at
-)
-"""
+def _merge_sql(table: str, staging: str) -> str:
+    spec = _MERGE_SPECS[table]
+    cols = spec['columns']
+    sql = f"MERGE INTO {table} t USING {staging} s ON t.{spec['key']} = s.{spec['key']}\n"
+    if spec['update']:
+        sets = ', '.join(f"{c} = s.{c}" for c in spec['update'])
+        sql += f"WHEN MATCHED THEN UPDATE SET {sets}, load_timestamp = CURRENT_TIMESTAMP()\n"
+    sql += (f"WHEN NOT MATCHED THEN INSERT ({', '.join(cols)}) "
+            f"VALUES ({', '.join('s.' + c for c in cols)})")
+    return sql
+
 
 _PIPELINE_RUN_INSERT = """
 INSERT INTO pipeline_runs (
@@ -110,43 +71,55 @@ class SnowflakeClient:
     @retry_on_failure(max_attempts=3, delay=2.0, exceptions=(Exception,))
     def _connect(self):
         try:
+            if settings.SNOWFLAKE_PRIVATE_KEY_PATH:
+                auth = {'private_key_file': os.path.expanduser(settings.SNOWFLAKE_PRIVATE_KEY_PATH)}
+            else:
+                auth = {'password': settings.SNOWFLAKE_PASSWORD}
+            if settings.SNOWFLAKE_ROLE:
+                auth['role'] = settings.SNOWFLAKE_ROLE
             self.conn = snowflake.connector.connect(
                 user=settings.SNOWFLAKE_USER,
-                password=settings.SNOWFLAKE_PASSWORD,
                 account=settings.SNOWFLAKE_ACCOUNT,
                 database=settings.SNOWFLAKE_DATABASE,
                 schema=settings.SNOWFLAKE_SCHEMA,
                 warehouse=settings.SNOWFLAKE_WAREHOUSE,
+                **auth,
             )
             logger.info("Connected to Snowflake")
         except Exception as e:
             logger.error(f"Snowflake connection failed: {e}")
             raise SnowflakeLoadError(f"Snowflake connection failed: {e}")
 
-    def _executemany_batched(self, sql: str, rows: List[Dict], label: str) -> int:
+    def _merge_rows(self, table: str, rows: List[Dict], label: str) -> int:
         if not rows:
             return 0
 
         start = time.time()
+        spec = _MERGE_SPECS[table]
+        cols = spec['columns']
+        staging = f"{table}_stage"
+        insert = (f"INSERT INTO {staging} ({', '.join(cols)}) "
+                  f"VALUES ({', '.join('%(' + c + ')s' for c in cols)})")
         cursor = self.conn.cursor()
-        loaded = 0
         try:
-            for batch in _chunk(rows, MERGE_BATCH_SIZE):
-                cursor.executemany(sql, batch)
-                loaded += len(batch)
+            cursor.execute(f"CREATE OR REPLACE TEMPORARY TABLE {staging} "
+                           f"AS SELECT {', '.join(cols)} FROM {table} WHERE 1 = 0")
+            for batch in _chunk(rows, INSERT_BATCH_SIZE):
+                cursor.executemany(insert, batch)
+            cursor.execute(_merge_sql(table, staging))
             self.conn.commit()
         finally:
             cursor.close()
 
-        logger.info(f"Loaded {loaded} {label} in {(time.time() - start) * 1000:.0f}ms")
-        return loaded
+        logger.info(f"Loaded {len(rows)} {label} in {(time.time() - start) * 1000:.0f}ms")
+        return len(rows)
 
     def load_opportunities(self, opportunities: List[Dict]) -> int:
         if not opportunities:
             logger.warning("No opportunities to load")
             return 0
         try:
-            return self._executemany_batched(_RAW_OPPORTUNITY_MERGE, opportunities, "raw opportunities")
+            return self._merge_rows("raw_opportunities", opportunities, "raw opportunities")
         except Exception as e:
             logger.error(f"Opportunity load failed: {e}")
             raise SnowflakeLoadError(f"Opportunity load failed: {e}")
@@ -156,7 +129,7 @@ class SnowflakeClient:
             logger.warning("No activities to load")
             return 0
         try:
-            return self._executemany_batched(_RAW_ACTIVITY_MERGE, activities, "raw activities")
+            return self._merge_rows("raw_activities", activities, "raw activities")
         except Exception as e:
             logger.error(f"Activity load failed: {e}")
             raise SnowflakeLoadError(f"Activity load failed: {e}")
@@ -166,8 +139,7 @@ class SnowflakeClient:
             logger.warning("No stage transitions to load")
             return 0
         try:
-            return self._executemany_batched(
-                _RAW_STAGE_HISTORY_MERGE, transitions, "raw stage transitions")
+            return self._merge_rows("raw_stage_history", transitions, "raw stage transitions")
         except Exception as e:
             logger.error(f"Stage history load failed: {e}")
             raise SnowflakeLoadError(f"Stage history load failed: {e}")

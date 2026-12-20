@@ -45,14 +45,16 @@ class AsanaClient:
             raise AsanaAPIError(f"Attachment upload failed: {str(e)}")
     
     @retry_on_failure(max_attempts=2, delay=2.0, exceptions=(AsanaAPIError,))
-    def add_comment(self, task_gid: str, comment_text: str) -> bool:
+    def add_comment(self, task_gid: str, comment_text: str, html: bool = False) -> bool:
+        """Add a story to the task. With html=True, comment_text is Asana rich
+        text (<body>, <strong>, <em>, <ul>, <li>, <a>)."""
         try:
             start_time = time.time()
             
             url = f"{self.base_url}/tasks/{task_gid}/stories"
             data = {
                 "data": {
-                    "text": comment_text
+                    ("html_text" if html else "text"): comment_text
                 }
             }
             
