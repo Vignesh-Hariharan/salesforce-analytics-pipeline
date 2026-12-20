@@ -3,8 +3,8 @@
 with weeks as (
     select distinct week_start
     from {{ ref('dim_date') }}
-    where date_day >= dateadd('week', -12, current_date)
-      and date_day <= current_date
+    where date_day >= dateadd('week', -12, {{ utc_today() }})
+      and date_day <= {{ utc_today() }}
 ),
 
 opportunities as (
@@ -13,7 +13,7 @@ opportunities as (
         count(*)                                       as new_opportunities
     from {{ ref('fct_opportunities') }}
     where created_date is not null
-      and created_date >= dateadd('week', -12, current_date)
+      and created_date >= dateadd('week', -12, {{ utc_today() }})
     group by cast(date_trunc('week', created_date) as date)
 )
 

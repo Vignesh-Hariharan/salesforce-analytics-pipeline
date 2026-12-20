@@ -36,13 +36,17 @@ select
     cast(
         case
             when o.is_closed then datediff('day', o.created_date, o.close_date)
-            else datediff('day', o.created_date, current_date)
+            else datediff('day', o.created_date, {{ utc_today() }})
         end as number(38, 0)
     )                                       as days_open,
+    -- A close date before the created date is a data-entry problem (e.g. a
+    -- backdated close date); leave days_to_close empty and flag the row.
     cast(
-        case when o.is_closed then datediff('day', o.created_date, o.close_date) end
+        case when o.is_closed and o.close_date >= o.created_date
+             then datediff('day', o.created_date, o.close_date) end
         as number(38, 0)
     )                                       as days_to_close,
+    coalesce(o.is_closed and o.close_date < o.created_date, false) as closed_before_created,
     cast(coalesce(a.total_activities, 0) as number(38, 0)) as total_activities
 from opportunities o
 left join activity_counts a on a.opportunity_id = o.opportunity_id
