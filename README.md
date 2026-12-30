@@ -316,4 +316,4 @@ and revenue-forecast metric assembly from dbt marts. CI runs `ruff`, `pytest`,
 
 ## License
 
-MIT
+Code is MIT (see [LICENSE](LICENSE)).
